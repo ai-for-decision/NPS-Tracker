@@ -41,18 +41,23 @@ def _raw_cells(path: Path, sheet: str, row: int) -> dict:
     wb = CalamineWorkbook.from_filelike(io.BytesIO(path.read_bytes()))
     rows = wb.get_sheet_by_name(sheet).to_python()
     qcol = vcol = None
+    unit = Decimal(1)
     for r in rows[:20]:
         for j, c in enumerate(r):
             s = str(c).strip().lower()
             if s.startswith("quantity") and qcol is None:
                 qcol = j
-            if "market value" in s and vcol is None:
+            if "market" in s and "value" in s and vcol is None:
                 vcol = j
+                # the unit is stated in the header itself: lakh / lacs or crore
+                unit = Decimal(100_000) if re.search(r"lacs?|lakhs?", s) else Decimal(10_000_000) if "crore" in s else Decimal(1)
         if qcol is not None and vcol is not None:
             break
     r = rows[row - 1]
-    return {"q": r[qcol] if qcol is not None and qcol < len(r) else None,
-            "v": r[vcol] if vcol is not None and vcol < len(r) else None,
+    v = r[vcol] if vcol is not None and vcol < len(r) else None
+    if isinstance(v, (int, float)):
+        v = Decimal(repr(v)) * unit
+    return {"q": r[qcol] if qcol is not None and qcol < len(r) else None, "v": v, "unit": unit,
             "text": " | ".join(str(c) for c in r if c not in ("", None))[:160]}
 
 
@@ -109,7 +114,7 @@ def build(db: DB, month: date) -> Path:
     cmp_rows, mism = [], 0
     for h in sorted(sample, key=lambda h: (h.scheme_key, h.source_row)):
         raw = _raw_cells(config.RAW_DIR / h.path, h.sheet, h.source_row)
-        rv = None if raw["v"] in (None, "") else Decimal(repr(raw["v"])) if isinstance(raw["v"], float) else Decimal(str(raw["v"]))
+        rv = raw["v"] if isinstance(raw["v"], Decimal) else None
         rq = None if raw["q"] in (None, "") or isinstance(raw["q"], str) else Decimal(repr(raw["q"])) if isinstance(raw["q"], float) else Decimal(str(raw["q"]))
         db_v = Decimal(h.market_value_paise) / 100
         db_q = None if h.quantity_e3 is None else Decimal(h.quantity_e3) / 1000
@@ -177,7 +182,7 @@ h2{{margin-top:28px}}
 <h2>2. Top 10 holdings per loaded scheme</h2>{''.join(top) or '<p>No scheme loaded for this month.</p>'}
 
 <h2>3. Twenty random rows: raw file cell vs database</h2>
-<p>The raw values are re-read from the saved file by sheet, row and header label, independently of the parser. {mism} mismatch(es).</p>
+<p>The raw values are re-read from the saved file by sheet, row and header label, independently of the parser, and converted with the unit printed in the value header (₹ lakh / crore for most mutual funds). {mism} mismatch(es).</p>
 <table><tr><th>PF</th><th>Sheet / row</th><th>Holding</th><th class=n>Shares (file)</th><th class=n>Shares (DB)</th><th class=n>Value ₹ (file)</th><th class=n>Value ₹ (DB)</th><th></th><th>Raw row text</th></tr>{''.join(cmp_rows)}</table>
 
 <h2>4. Biggest moves this month (flow ₹)</h2>

@@ -1,0 +1,336 @@
+[
+ [
+  "Abakkus Mutual Fund",
+  200,
+  697883,
+  false,
+  11,
+  [
+   "/uploads/Abakkus_Small_Cap_Fund_98000a28b0.xlsx"
+  ],
+  ""
+ ],
+ [
+  "Aditya Birla Sun Life Mutual Fund",
+  200,
+  272080,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Axis Mutual Fund",
+  200,
+  280606,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Bajaj Finserv Mutual Fund",
+  200,
+  1483409,
+  false,
+  19,
+  [
+   "https://media.bajajamc.com/wp-content/uploads/2026/06/IN_MF_CONSOLIDATED_HOLDING_REPORT_V5_SCRIPTLEVEL_Small-Cap.xls"
+  ],
+  ""
+ ],
+ [
+  "Bandhan Mutual Fund",
+  200,
+  10493,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Bank of India Mutual Fund",
+  200,
+  68135,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Baroda BNP Paribas Mutual Fund",
+  200,
+  115754,
+  false,
+  36,
+  [],
+  ""
+ ],
+ [
+  "Canara Robeco Mutual Fund",
+  200,
+  220072,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Carnelian Mutual Fund",
+  200,
+  369583,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "DSP Mutual Fund",
+  200,
+  407347,
+  false,
+  350,
+  [],
+  ""
+ ],
+ [
+  "Edelweiss Mutual Fund",
+  403,
+  380,
+  true,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Franklin Templeton Mutual Fund",
+  200,
+  4708,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Groww Mutual Fund",
+  200,
+  424651,
+  false,
+  23,
+  [],
+  ""
+ ],
+ [
+  "HDFC Mutual Fund",
+  403,
+  434,
+  true,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Helios Mutual Fund",
+  200,
+  242537,
+  false,
+  301,
+  [
+   "https://www.heliosmf.in/wp-content/uploads/2026/11/helios-small-cap-fund-monthly-portfolio-as-on-31st-october-2026.xlsx",
+   "https://www.heliosmf.in/wp-content/uploads/2026/10/helios-small-cap-fund-monthly-portfolio-as-on-30st-september-2026.xls"
+  ],
+  ""
+ ],
+ [
+  "ICICI Prudential Mutual Fund",
+  404,
+  29472,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "ITI Mutual Fund",
+  200,
+  275637,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Invesco Mutual Fund",
+  200,
+  462788,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "JM Financial Mutual Fund",
+  200,
+  3089,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Kotak Mahindra Mutual Fund",
+  200,
+  578536,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "LIC Mutual Fund",
+  200,
+  96483,
+  false,
+  3,
+  [],
+  ""
+ ],
+ [
+  "Mahindra Manulife Mutual Fund",
+  200,
+  8986,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Mirae Asset Mutual Fund",
+  200,
+  154290,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Motilal Oswal Mutual Fund",
+  200,
+  42385,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Nippon India Mutual Fund",
+  200,
+  414711,
+  false,
+  355,
+  [],
+  ""
+ ],
+ [
+  "PGIM India Mutual Fund",
+  200,
+  186326,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Quantum Mutual Fund",
+  200,
+  150099,
+  false,
+  20,
+  [],
+  ""
+ ],
+ [
+  "SBI Mutual Fund",
+  200,
+  46423,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Samco Mutual Fund",
+  200,
+  4255280,
+  false,
+  5876,
+  [
+   "/amc-document-download/IN_MF_HY_PORTFOLIO_March_2026_SamcoSmallCapFund_1775755576.xlsx",
+   "/amc-document-download/IN_MF_MONTHLY_PORTFOLIO_October_2026_Samco_Small_Cap_Fund_1794226770.xlsx"
+  ],
+  ""
+ ],
+ [
+  "Sundaram Mutual Fund",
+  200,
+  288355,
+  false,
+  4,
+  [],
+  ""
+ ],
+ [
+  "Tata Mutual Fund",
+  200,
+  388794,
+  false,
+  2,
+  [],
+  ""
+ ],
+ [
+  "The Wealth Company Mutual Fund",
+  200,
+  172655,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Trust Mutual Fund",
+  200,
+  949,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "UTI Mutual Fund",
+  200,
+  201822,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "Union Mutual Fund",
+  200,
+  665266,
+  false,
+  0,
+  [],
+  "js"
+ ],
+ [
+  "quant Mutual Fund",
+  200,
+  123442,
+  false,
+  0,
+  [],
+  "js"
+ ]
+]

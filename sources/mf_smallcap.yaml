@@ -1,0 +1,40 @@
+# Small-cap mutual funds: recon of each AMC's monthly-portfolio page (24 Nov 2026).
+# Source of page links: AMFI 'Portfolio Disclosure' directory (amc_monthly_portfolio_disclosure).
+# 36 small-cap funds (Direct Growth) per AMFI NAVAll.txt. Raw probe results: sources/mf_smallcap_recon.json
+amcs:
+  - {amc: "Abakkus Mutual Fund", status: "static links (11 spreadsheets) - adapter not written yet"}
+  - {amc: "Aditya Birla Sun Life Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Axis Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Bajaj Finserv Mutual Fund", status: "static links (19 spreadsheets) - adapter not written yet"}
+  - {amc: "Bandhan Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Bank of India Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Baroda BNP Paribas Mutual Fund", status: "loaded (demo)"}
+  - {amc: "Canara Robeco Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Carnelian Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "DSP Mutual Fund", status: "static links (350 spreadsheets) - adapter not written yet"}
+  - {amc: "Edelweiss Mutual Fund", status: "blocked (HTTP 403 / bot wall)"}
+  - {amc: "Franklin Templeton Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Groww Mutual Fund", status: "loaded (demo)"}
+  - {amc: "HDFC Mutual Fund", status: "blocked (HTTP 403 / bot wall)"}
+  - {amc: "Helios Mutual Fund", status: "loaded (demo)"}
+  - {amc: "ICICI Prudential Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "ITI Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Invesco Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "JM Financial Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Kotak Mahindra Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "LIC Mutual Fund", status: "static links (3 spreadsheets) - adapter not written yet"}
+  - {amc: "Mahindra Manulife Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Mirae Asset Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Motilal Oswal Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Nippon India Mutual Fund", status: "loaded (demo)"}
+  - {amc: "PGIM India Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Quantum Mutual Fund", status: "loaded (demo)"}
+  - {amc: "SBI Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Samco Mutual Fund", status: "static links (5876 spreadsheets) - adapter not written yet"}
+  - {amc: "Sundaram Mutual Fund", status: "static links (4 spreadsheets) - adapter not written yet"}
+  - {amc: "Tata Mutual Fund", status: "static links (2 spreadsheets) - adapter not written yet"}
+  - {amc: "The Wealth Company Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Trust Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "UTI Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "Union Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}
+  - {amc: "quant Mutual Fund", status: "needs JS/API discovery (links not in page HTML)"}

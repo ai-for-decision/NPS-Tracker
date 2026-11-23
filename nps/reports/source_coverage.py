@@ -70,5 +70,21 @@ table{{border-collapse:collapse;width:100%}}td,th{{border-bottom:1px solid var(-
 tr.warn{{background:var(--warn)}}tr.fail{{background:var(--fail)}}.m{{color:var(--mute)}}a{{color:inherit}}
 </style></head><body><h1>M2: source coverage (E Tier I)</h1>
 <p class="m">Built {stamp} from sources/*.yaml. Each ✅ PF's latest E Tier I file was fetched live and saved under data/raw/ (link opens it).</p>
-<table>{head}{''.join(rows)}</table></body></html>""", encoding="utf-8")
+<table>{head}{''.join(rows)}</table>{_mf_section(src)}</body></html>""", encoding="utf-8")
     return out
+
+
+def _mf_section(src: Path) -> str:
+    """Small-cap mutual funds: one row per AMC from sources/mf_smallcap.yaml (demo)."""
+    f = src / "mf_smallcap.yaml"
+    if not f.exists():
+        return ""
+    amcs = yaml.safe_load(f.read_text()).get("amcs", [])
+    order = {"loaded": 0, "static": 1, "needs": 2, "blocked": 3}
+    amcs.sort(key=lambda a: (order.get(a["status"].split()[0], 9), a["amc"]))
+    cls = lambda st: "ok" if st.startswith("loaded") else "fail" if st.startswith("blocked") else "warn"
+    body = "".join(f"<tr class='{cls(a['status'])}'><td>{html.escape(a['amc'])}</td><td>{_icon('ok' if a['status'].startswith('loaded') else 'blocked' if a['status'].startswith('blocked') else 'x')} "
+                   f"{html.escape(a['status'])}</td></tr>" for a in amcs)
+    return ("<h2>Small-cap mutual funds (demo)</h2><p class='m'>36 small-cap funds per AMFI. Page links from AMFI's Portfolio Disclosure "
+            "directory. Loaded funds go through the same parser checks and load gates as the pension funds.</p>"
+            f"<table><tr><th>AMC</th><th>Status</th></tr>{body}</table>")

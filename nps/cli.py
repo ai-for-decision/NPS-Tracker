@@ -137,10 +137,19 @@ def run_daily() -> None:
                 d.update(inc)
                 d.update(npst_msf.refresh(db, client))  # weekly, with the inception dates
             if _poll_portfolios_today(db):
+                from nps.jobs import mf as mfjob
+
                 pr = _portfolios(db, client)
                 d["errors"] += pr.pop("errors")
                 d["quarantined"] = d["quarantined"] + pr.pop("quarantined")
                 d.update(pr)
+                try:
+                    mr = mfjob.run(db, client, months=2)
+                    d["errors"] += mr.pop("errors")
+                    d["quarantined"] += mr.pop("quarantined")
+                    d.update({f"mf_{k}" if not k.startswith("mf") else k: v for k, v in mr.items()})
+                except Exception as e:
+                    d["errors"].append(f"mf demo: {type(e).__name__}: {e}")
         d.update(_compute(db))
         return d
 

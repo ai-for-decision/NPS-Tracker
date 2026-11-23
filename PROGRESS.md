@@ -85,3 +85,23 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - ~~Aditya Birla Sep/Oct quarantined~~ → loaded with flag after operator decision (TREPS 0% weight cell; see DECISIONS).
 - M3 gate: operator checks 30 popups (reports/verify_2026-08.html §6).
 - M1 gate: operator's 20-row spot check still pending.
+
+## 2026-11-24: Widen, analytics, MSF, mutual-fund demo
+
+**Changed**
+- PFs: ICICI, DSP, Axis E Tier I added → 5 PFs (LIC Mar–Oct; Aditya Birla, DSP, ICICI Apr/Mar–Oct; Axis Apr–Oct; ICICI Jul missing at source). 36 PF-months, 0 quarantined, 5 flagged.
+- MSF: official list (20) mapped 1:1 to codes; screener "MSF category" filter and "MSF schemes" group.
+- Analytics page (/analytics): metrics (securities, top-10, HHI, cash, monthly turnover), AMFI large/mid/small mix, overlap heatmap + pair detail; NPS / small-cap MF switch. Biggest moves also switchable.
+- Mutual funds: `nps run mf` (also in `nps run daily`); 5 small-cap funds, 25 fund-months; NAV history checked against AMFI.
+- Reports: source_coverage.html gains a 36-AMC small-cap section; verify reports re-read raw cells with the header's unit.
+
+**Verified**
+- 111 tests pass. Every loaded file: Σ value = AUM (100.0000%).
+- verify_2026-10 and verify_2026-08: 0/20 raw-vs-DB mismatches.
+- NPS E Tier I Oct 2026: broad funds overlap 59–64%; DSP 32–38% (37 securities, top-10 57%).
+- Small-cap MFs Oct 2026: small-cap share per AMFI 65.3% (Nippon) – 80.7% (Quantum) — all meet SEBI's 65% floor, an independent sanity check of parsing + cap mapping.
+
+**Open for operator**
+- Gates: M1 spot check; M3 30 popups (now verify_2026-10 has 10 schemes).
+- Review: same-price duplicate lots (ICICI Bagmane REIT), mfapi.in as MF NAV source.
+- Blocked PFs (SBI, UTI, Kotak, HDFC) and Tata: decide on outreach or a manual drop folder.

@@ -10,7 +10,18 @@ nps doctor            # check tools, database and every source website
 nps doctor --offline  # skip the internet checks
 ```
 
-More commands (`run`, `verify`, `serve`, `status`, `schedule`) arrive in later milestones.
+```
+nps run daily                 # NAV, inception/MSF (weekly), PF + MF portfolios (days 1-20, then weekly), recompute
+nps run backfill [--from YYYY-MM]
+nps run portfolios [--months 7]   # LIC, Aditya Birla, ICICI, DSP, Axis E Tier I
+nps run mf [--months 6]           # small-cap mutual-fund demo (5 funds)
+nps verify                    # returns vs NPS Trust (M1 gate)
+nps verify --month 2026-10    # holdings verification report (M3 gate)
+nps serve                     # app at http://127.0.0.1:8000 (screener, tracker, biggest moves, overlap & metrics)
+nps status
+```
+
+`nps schedule` arrives in M4.
 
 Reports are written to `reports/`; data lives in `data/` (both stay on this laptop, not in git).
 

@@ -79,3 +79,30 @@
 - **Choice (operator: "Yes, load with flag", 24 Nov 2026):** a sheet whose disclosed weights miss 100% ± 0.5% still loads if at most 3 rows disagree with value ÷ AUM (by > 0.01 pp) and replacing just those rows' weights brings the sum within tolerance. All other gates must pass. The month is marked "loaded with flag", the rows are listed in the verify report, tracker banner and popup. Disclosed weights are stored unchanged.
 - **Still quarantined:** more than 3 disagreeing rows, missing rows (value ≠ AUM), unmapped value, duplicates, odd dates.
 - **Effect:** Aditya Birla Sep and Oct 2026 loaded (flagged, row 94 / row 91). Previously quarantined files are re-checked on the next run; their old reasons stay in the quarantine log, resolved.
+
+## 2026-11-24: Widen to every reachable PF (operator: "finish all open and suggested items")
+- ICICI (JSON API → 15-min S3 link), DSP (AJAX POST list; `X-Requested-With` header, as the site's own script sends), Axis (WordPress JSON API) added. All E Tier I months Mar/Apr–Oct 2026 load with 100% value = AUM.
+- Parser rules added (all deterministic, tested): plain "Total" rows are totals; a row with no name and no ISIN is never a holding (zeros = filler, non-zero = unlabelled subtotal; value gate backstops); headings printed with zero amounts are headings; full month names in dates.
+- **PENDING REVIEW — same-price duplicate lots:** ICICI lists Bagmane Prime Office REIT on two rows (10,000,050 + 378,188 units, both ₹103.39) in May/Jun/Aug. Same ISIN at the same per-unit price (≤0.01% apart) is combined into one holding and the month is flagged; duplicates at different prices still quarantine.
+- ICICI July 2026: their API returns no file — reported as missing, not filled.
+
+## 2026-11-24: MSF categories are our grouping of NPS Trust's published equity bands
+- Source: npstrust.org.in/msf-asset-allocation (20 schemes). Equity-oriented (min ≥ 80%), Debt-oriented (max ≤ 25%), Flexible (0–100%), Hybrid (rest). Shown as such in the UI.
+
+## 2026-11-24: Market-cap buckets from AMFI, point in time
+- AMFI half-yearly list (SEBI 6 Oct 2017: ranks 1–100 large, 101–250 mid, rest small). A holdings month uses the newest list whose period ended before that month began.
+
+## 2026-11-24: Overlap and metrics definitions
+- Overlap = Σ over shared securities of min(weight A, weight B); cash/TREPS/NCA/un-itemised MF excluded. Top-10 weight, HHI (Σ w%²), cash weight, turnover = min(buys, sells) ÷ average AUM for the month (from flow ₹).
+- Same-month only, and NPS and mutual funds are never mixed (universe switch).
+
+## 2026-11-24: Mutual-fund small-cap demo (scope extension requested by operator)
+- 36 small-cap funds per AMFI NAVAll; AMC page links from AMFI's Portfolio Disclosure directory. Recon: 5 loaded (Nippon India, Helios, Baroda BNP Paribas, Quantum, Groww), 7 static but no adapter yet, 22 need JS/API discovery, 2 blocked (HDFC, Edelweiss).
+- Stored in the same tables (fund-manager ids `MF…`, variant codes `MF<AMFI code>`), so tracker/popups/rules/overlap/metrics work unchanged.
+- MF parser: sheet chosen by scheme name; value unit read from the header (₹ lakh/crore); weights fraction vs percent decided by the file's own GRAND TOTAL.
+- ISIN check digit (ISO 6166) now required for a code to count as an ISIN: Groww's made-up 'INTREP…' TREPS codes fall back to the name. All real ISINs in loaded PF files still pass.
+- **PENDING REVIEW — NAV source:** MF NAV history from mfapi.in (free mirror of AMFI; AMFI's own history download is no longer a file). Each load is checked against AMFI NAVAll for the latest date; a mismatch blocks the load; if the mirror lags (Quantum on 23 Nov) AMFI's NAV is used for that day and a warning is logged.
+- Gaps reported, not filled: Nippon July 2026 not on its page; Baroda BNP's page lists only the latest month.
+
+## 2026-11-24: Tata Pension Fund still unavailable
+- Page served with HTTP 502; document API returns 404 ("Cannot GET /api/documents"); responses are encrypted client-side when it works. Re-checked 24 Nov evening.
