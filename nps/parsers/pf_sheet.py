@@ -72,7 +72,7 @@ NON_ISIN_KINDS = [
     ("cash", re.compile(r"^cash\b|cash\s*/\s*cash equivalent", re.I)),
     ("mf_aggregate", re.compile(r"money market mutual funds?", re.I)),
 ]
-TOTAL_RE = re.compile(r"\b(sub\s*-?\s*total|grand\s+total)\b", re.I)
+TOTAL_RE = re.compile(r"\b(sub\s*-?\s*total|grand\s+total)\b|^\s*total\s*$", re.I)
 GRAND_RE = re.compile(r"\bgrand\s+total\b", re.I)
 
 
@@ -94,7 +94,8 @@ def parse_date(v) -> date | None:
         return v
     s = str(v).strip()
     for pat, fmt in [(r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"), (r"\d{2}-\d{2}-\d{4}", "%d-%m-%Y"),
-                     (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"), (r"[A-Z][a-z]{2} \d{1,2},\s?\d{4}", "%b %d,%Y")]:
+                     (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"), (r"[A-Z][a-z]{2} \d{1,2},\s?\d{4}", "%b %d,%Y"),
+                     (r"[A-Z][a-z]{3,8} \d{1,2},\s?\d{4}", "%B %d,%Y")]:
         m = re.search(pat, s)
         if m:
             try:
@@ -128,7 +129,7 @@ def read(sheet: str, rows: list[list], as_of_label: re.Pattern, scheme_label: re
                 as_of = parse_date(t) or (parse_date(after[0]) if after else None)
             if scheme is None and scheme_label.search(t):
                 rest = scheme_label.sub("", t).strip(" :")
-                scheme = rest or (str(after[-1]).strip() if after else None)
+                scheme = rest or (str(after[0]).strip() if after else None)
             if fund is None and fund_label.search(t):
                 rest = fund_label.sub("", t).strip(" :")
                 fund = rest or (str(after[0]).strip() if after else None)
@@ -185,6 +186,15 @@ def read(sheet: str, rows: list[list], as_of_label: re.Pattern, scheme_label: re
             kind = "isin"
         else:
             kind = next((k for k, pat in NON_ISIN_KINDS if pat.search(label) or pat.search(isin)), "other")
+        if kind == "other" and not name and not isin:
+            # no name and no ISIN: never a holding. Zeros are 'nil' filler; anything else is an unlabelled
+            # subtotal (e.g. DSP repeats the TREPS line). The value-vs-AUM gate catches any mistake here.
+            if mv != 0:
+                subtotals.append(Total(row_no, "(unlabelled subtotal)", mv, wt))
+            continue
+        if kind == "other" and mv == 0 and not ISIN_RE.match(isin):
+            section = label or section  # a heading printed with zero amounts, e.g. 'Preference Shares 0 0 0'
+            continue
         qty = to_dec(r[cols["quantity"]] if cols["quantity"] < len(r) else None, "0.001") if kind == "isin" else None
         rating = _cell_text(r, cols["rating"]) if "rating" in cols else ""
         positions.append(Position(

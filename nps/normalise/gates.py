@@ -5,7 +5,9 @@ with the reasons. Totals are never adjusted to make a gate pass.
 - value_vs_aum: sum of position values within 1% of the GRAND TOTAL (AUM)
 - mapped: at least 98% of absolute value mapped to an instrument
 - as_of: the statement date falls in the last 7 days of a month
-- no_duplicates: an instrument appears at most once per sheet
+- no_duplicates: an instrument appears at most once per sheet, except the same ISIN at the same
+  per-unit price (one security disclosed in lots, e.g. ICICI's Bagmane REIT): those rows are added
+  together and the month is flagged (pending operator review, 24 Nov 2026)
 For a failing weight_sum, `diagnosis` lists rows whose disclosed weight disagrees with value / AUM
 by more than 0.01 percentage points, so the operator can see exactly which cells are off.
 Explained gaps (operator decision, 24 Nov 2026): if at most 3 such rows exist and replacing just
@@ -26,6 +28,7 @@ VALUE_TOL = Decimal("0.01")
 MAPPED_MIN = Decimal("0.98")
 ROW_WEIGHT_TOL = Decimal("0.0001")
 MAX_EXPLAINED_ROWS = 3
+SAME_PRICE_TOL = Decimal("0.0001")  # 0.01% of price: duplicate ISIN rows at the same price are one security in lots
 
 
 @dataclass
@@ -38,6 +41,7 @@ class GateResult:
     failures: list[str] = field(default_factory=list)
     diagnosis: list[dict] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)  # passed, but the operator should see this
+    combine: list[tuple[int, int]] = field(default_factory=list)  # (first row, duplicate row) to add together
 
     def as_dict(self) -> dict:
         return {"passed": self.passed, "sum_weight_pct": str((self.sum_weight * 100).quantize(Decimal("0.0001"))),
@@ -82,12 +86,21 @@ def check(ps: ParsedSheet, instrument_by_row: dict[int, tuple[int, bool]]) -> Ga
     last = calendar.monthrange(ps.as_of.year, ps.as_of.month)[1]
     if ps.as_of.day < last - 6:
         res.failures.append(f"statement date {ps.as_of} is not near a month end")
-    seen: dict[int, int] = {}
+    seen: dict[int, object] = {}
     for p in ps.positions:
         iid = instrument_by_row.get(p.row, (None, False))[0]
         if iid is not None and iid in seen:
-            res.failures.append(f"instrument on rows {seen[iid]} and {p.row} twice ({p.raw_name})")
+            first = seen[iid]
+            same_price = (p.quantity and first.quantity and p.kind == "isin"
+                          and abs(p.market_value / p.quantity - first.market_value / first.quantity)
+                          <= SAME_PRICE_TOL * (first.market_value / first.quantity))
+            if same_price:
+                res.combine.append((first.row, p.row))
+                res.flags.append(f"rows {first.row} and {p.row} are the same security ({p.raw_name}) at the same price "
+                                 f"₹{p.market_value / p.quantity:,.4f}; combined into one holding")
+            else:
+                res.failures.append(f"instrument on rows {first.row} and {p.row} twice ({p.raw_name})")
         if iid is not None:
-            seen.setdefault(iid, p.row)
+            seen.setdefault(iid, p)
     res.passed = not res.failures
     return res

@@ -84,7 +84,7 @@ def _compute(db) -> dict:
     return {"return_rows": n, "holding_change_rows": holding_change.recompute(db)}
 
 
-PORTFOLIO_PFS = ["lic", "aditya_birla"]  # M3 prototype; more PFs in M4
+PORTFOLIO_PFS = ["lic", "aditya_birla", "icici", "dsp", "axis"]  # reachable PFs (SBI/UTI/Kotak/HDFC blocked, Tata down)
 
 
 def _portfolios(db, client, months: int = 2) -> dict:

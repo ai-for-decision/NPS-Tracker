@@ -20,7 +20,7 @@ from nps.normalise.instruments import map_positions
 from nps.parsers import pf_portfolio
 from nps.parsers.pf_sheet import LayoutUnknown, ParsedSheet
 
-PFM = {"lic": "PFM003", "aditya_birla": "PFM010"}
+PFM = {"lic": "PFM003", "aditya_birla": "PFM010", "icici": "PFM007", "dsp": "PFM014", "axis": "PFM013"}
 
 
 def _paise(d) -> int:
@@ -58,6 +58,12 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
         summary.quarantined.append(f"{stored.path.name[:12]}: {reason}")
         return
     ps: ParsedSheet = sheets[family]
+    with db.engine.begin() as c:  # an earlier layout failure for this same file is now resolved
+        c.execute(t.portfolio_file.update().where(t.portfolio_file.c.raw_file_id == stored.raw_file_id,
+                                                  t.portfolio_file.c.sheet.is_(None)).values(status="superseded"))
+        c.execute(t.quarantine.update().where(t.quarantine.c.raw_file_id == stored.raw_file_id,
+                                              t.quarantine.c.reason.like("layout:%"),
+                                              t.quarantine.c.resolved_at.is_(None)).values(resolved_at=sa.func.current_timestamp()))
     month = ps.as_of.replace(day=1)
     label = f"{pf} {family} {month:%Y-%m}"
     with db.engine.begin() as c:
@@ -97,11 +103,22 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
         else:
             c.execute(t.scheme_month.insert().values(scheme_key=scheme_key, month=month, as_of=ps.as_of,
                                                      aum_paise=_paise(g.aum), portfolio_file_id=pf_id))
-            c.execute(t.holding.insert(), [dict(
-                scheme_key=scheme_key, month=month, instrument_id=inst[p.row][0], leg="long",
-                quantity_e3=_e3(p.quantity), market_value_paise=_paise(p.market_value), pct_aum_e6=_w_e6(p.weight),
-                source_file_id=pf_id, source_row=p.row, raw_name=p.raw_name[:300], section=(p.section or None) and p.section[:120],
-            ) for p in ps.positions])
+            merged_into = {dup: first for first, dup in g.combine}
+            recs: dict[int, dict] = {}
+            for p in ps.positions:
+                if p.row in merged_into:
+                    r0 = recs[merged_into[p.row]]
+                    r0["quantity_e3"] += _e3(p.quantity)
+                    r0["market_value_paise"] += _paise(p.market_value)
+                    r0["pct_aum_e6"] = None if r0["pct_aum_e6"] is None or p.weight is None else r0["pct_aum_e6"] + _w_e6(p.weight)
+                    r0["raw_name"] = f"{r0['raw_name']} (rows {r0['source_row']}+{p.row})"[:300]
+                    continue
+                recs[p.row] = dict(
+                    scheme_key=scheme_key, month=month, instrument_id=inst[p.row][0], leg="long",
+                    quantity_e3=_e3(p.quantity), market_value_paise=_paise(p.market_value), pct_aum_e6=_w_e6(p.weight),
+                    source_file_id=pf_id, source_row=p.row, raw_name=p.raw_name[:300],
+                    section=(p.section or None) and p.section[:120])
+            c.execute(t.holding.insert(), list(recs.values()))
             summary.loaded.append(label + (" (flagged)" if g.flags else ""))
     if status == "quarantined":
         raw_store.quarantine(db, f"pf_{pf}", stored.raw_file_id, f"{label}: {'; '.join(failures)}"[:2000])
@@ -109,12 +126,16 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
 
 def fetch_recent(db: DB, client: PoliteClient, pf: str, family: str = "SCHEME E - TIER I", months: int = 7) -> LoadSummary:
     """Fetch and load the newest `months` monthly files for one PF and scheme family."""
-    from nps.sources import pf_aditya_birla, pf_lic
+    from nps.sources import pf_aditya_birla, pf_lic, pf_more
 
     summary = LoadSummary()
-    if pf == "aditya_birla":
-        refs = pf_aditya_birla.discover(client)[:months]
-        for r in refs:
+    discover = {"aditya_birla": lambda: pf_aditya_birla.discover(client)[:months],
+                "icici": lambda: pf_more.discover_icici(client, months),
+                "dsp": lambda: pf_more.discover_dsp(client, months),
+                "axis": lambda: pf_more.discover_axis(client, months)}
+    if pf in discover:
+        refs = discover[pf]()
+        for r in refs:  # fetch straight after discovery (ICICI links expire in 15 minutes)
             resp = client.get(r.url)
             resp.raise_for_status()
             load_file(db, pf, raw_store.store(db, f"pf_{pf}", resp), family, summary)

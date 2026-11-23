@@ -165,3 +165,20 @@ def test_loader_rechecks_a_previously_quarantined_file(db, monkeypatch):
         assert c.execute(sa.text("select count(*), max(status) from portfolio_file")).one() == (1, "loaded")
         assert c.execute(sa.text("select count(*) from quarantine where resolved_at is null")).scalar() == 0
         assert c.execute(sa.text("select count(*) from holding")).scalar() == 84
+
+
+def test_duplicate_isin_same_price_is_combined_and_flagged():
+    from nps.parsers.pf_sheet import Position
+    ps = sheet("aditya_birla", "2026-08")
+    base = next(p for p in ps.positions if p.kind == "isin")
+    lot = Position(row=999, section=base.section, raw_name=base.raw_name, raw_isin=base.raw_isin, industry=base.industry,
+                   quantity=base.quantity / 10, market_value=base.market_value / 10, weight=None, rating=None, kind="isin")
+    ps.positions.append(lot)
+    ps.grand_total.market_value += lot.market_value
+    inst = {p.row: (i + 1, True) for i, p in enumerate(ps.positions)}
+    inst[999] = inst[base.row]
+    g = gates.check(ps, inst)
+    assert g.passed and g.combine == [(base.row, 999)] and any("same price" in f for f in g.flags)
+    lot.market_value *= 2  # same ISIN, different price: still a failure
+    g = gates.check(ps, inst)
+    assert not g.passed and "twice" in g.failures[-1]

@@ -61,6 +61,15 @@ LAYOUTS = {
         fund_label=re.compile(r"^name of pension fund$", re.I),
         fund_must_match=re.compile(r"ADITYA BIRLA", re.I),
     ),
+    **{pf: PfLayout(
+        pf=pf,
+        fingerprint=lambda names: any(n.strip().lower().startswith("scheme") for n in names),
+        sheets=lambda names: [n for n in names if n.strip().lower().startswith("scheme")],
+        as_of_label=re.compile(r"^portfolio statement as on", re.I),
+        scheme_label=re.compile(r"^name of the scheme\s*:?", re.I),
+        fund_label=re.compile(r"^name of the pension fund\s*:?", re.I),
+        fund_must_match=re.compile(pat, re.I),
+    ) for pf, pat in (("icici", r"\bICICI\b"), ("dsp", r"\bDSP\b"), ("axis", r"\bAXIS\b"))},
 }
 
 

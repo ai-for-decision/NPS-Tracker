@@ -106,6 +106,24 @@ class PoliteClient:
             headers["If-Modified-Since"] = last_modified
         return self._raw_get(url, headers=headers or None)
 
+    def post(self, url: str, data: dict, headers: dict[str, str] | None = None) -> httpx.Response:
+        """Polite form POST (same per-host spacing, robots check and retries as GET). For list endpoints only."""
+        if self.check_robots and not self.robots_allows(url):
+            raise RobotsDisallowed(url)
+        host = urlsplit(url).netloc
+        attempt = 0
+        while True:
+            self._wait_for_host(host)
+            try:
+                resp = self._client.post(url, data=data, headers=headers)
+                if resp.status_code not in RETRY_STATUSES or attempt >= self.max_retries:
+                    return resp
+            except httpx.TransportError:
+                if attempt >= self.max_retries:
+                    raise
+            self.sleep(self.backoff_base * (2**attempt))
+            attempt += 1
+
     def close(self) -> None:
         self._client.close()
 
