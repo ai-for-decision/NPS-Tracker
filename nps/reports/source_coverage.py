@@ -51,7 +51,7 @@ def build() -> Path:
             f"<td>{_icon(status)} {html.escape(status)}</td>"
             f"<td>{html.escape(str(d.get('discovery') or d.get('finding') or ''))[:260]}</td>"
             f"<td>{html.escape(str(d.get('format', '—')))[:120]}</td>"
-            f"<td>{'—' if js is None else ('⚠️ yes' if str(js).startswith('yes') else '✅ no')}</td>"
+            f"<td>{'—' if js is None else ('⚠️ yes' if js is True or str(js).lower().startswith('yes') else '✅ no')}</td>"
             f"{cells}<td>{html.escape(str(d.get('history', '—')))[:120]}</td><td>{raw_link}</td>"
             f"<td><a href='{html.escape(str(d.get('page', '')))}'>page</a></td></tr>"
         )
