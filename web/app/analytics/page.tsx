@@ -65,7 +65,7 @@ export default function AnalyticsPage() {
           <section>
             <h2 className="font-semibold mb-1">Scheme metrics · {data.month ? monthLabel(data.month) : ""}</h2>
             <p className="text-xs text-muted mb-2">Only months in which every loaded scheme has published. Market-cap classes: AMFI list for the six months ended {data.cap_list_period ?? "—"} (SEBI: top 100 large, 101–250 mid, rest small). Turnover = min(buys, sells) ÷ average AUM, for this month only.</p>
-            <table className="text-sm w-full border-separate border-spacing-0">
+            <div className="overflow-x-auto"><table className="text-sm w-full border-separate border-spacing-0 whitespace-nowrap">
               <thead><tr>{["Scheme", "AUM", "Securities", "Top-10 weight", "Concentration (HHI)", "Cash & TREPS", "Turnover (month)", "Cap mix"].map((h, i) => (
                 <th key={h} className={`px-2 py-1.5 border-b border-line font-medium text-muted ${i === 0 || i === 7 ? "text-left" : "text-right"}`}>{h}</th>))}</tr></thead>
               <tbody>
@@ -78,7 +78,7 @@ export default function AnalyticsPage() {
                     <td className="px-2 py-1.5 border-b border-line text-right num">{s.hhi.toFixed(0)}</td>
                     <td className="px-2 py-1.5 border-b border-line text-right num">{s.cash_w.toFixed(2)}%</td>
                     <td className="px-2 py-1.5 border-b border-line text-right num">{s.turnover === null ? "—" : `${s.turnover.toFixed(2)}%`}</td>
-                    <td className="px-2 py-1.5 border-b border-line w-72">
+                    <td className="px-2 py-1.5 border-b border-line min-w-[14rem] w-72">
                       <div className="flex h-3 rounded overflow-hidden" aria-label="Market-cap mix">
                         {MIX_ORDER.filter((k) => s.cap_mix[k]).map((k) => (
                           <div key={k} title={`${k}: ${s.cap_mix[k].toFixed(2)}%`} style={{ width: `${Math.max(0, s.cap_mix[k])}%`, background: MIX_COLOR[k] }} />
@@ -89,7 +89,7 @@ export default function AnalyticsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
             <div className="flex flex-wrap gap-3 text-xs text-muted mt-1">{MIX_ORDER.map((k) => (
               <span key={k} className="inline-flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: MIX_COLOR[k] }} />{k}</span>))}</div>
           </section>
@@ -97,7 +97,7 @@ export default function AnalyticsPage() {
           <section>
             <h2 className="font-semibold mb-1">Portfolio overlap</h2>
             <p className="text-xs text-muted mb-2">Overlap = sum over shared securities of the smaller of the two weights (cash and TREPS excluded). Click a cell for details.</p>
-            <table className="text-sm border-separate border-spacing-1">
+            <div className="overflow-x-auto"><table className="text-sm border-separate border-spacing-1">
               <thead><tr><th />{keys.map((k) => <th key={k} className="px-2 text-muted font-medium">{name(k)}</th>)}</tr></thead>
               <tbody>
                 {keys.map((a) => (
@@ -121,7 +121,7 @@ export default function AnalyticsPage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           </section>
 
           {pair && (
