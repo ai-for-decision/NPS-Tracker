@@ -21,7 +21,7 @@ const DIMS: { key: Dim; label: string; get: (r: Row) => string; show: (v: string
   { key: "tier", label: "Tier", get: (r) => (r.tier ? `Tier ${r.tier}` : "Other"), show: (v) => v },
   { key: "plan", label: "Variant", get: (r) => r.plan, show: (v) => (v === "NA" ? "Single" : v === "GS" ? "GS (govt sector)" : v) },
   { key: "sec", label: "Sector", get: (r) => r.sector ?? "unlisted", show: (v) => SECTOR_LABEL[v] ?? "Not in NPS Trust list" },
-  { key: "fam", label: "Scheme", get: (r) => r.family, show: (v) => v },
+  { key: "fam", label: "Scheme", get: (r) => r.family_group, show: (v) => v },
 ];
 
 function parseSet(s: string | null): Set<string> {
@@ -48,8 +48,11 @@ export default function Screener() {
     setDark(document.documentElement.classList.contains("dark"));
   }, []);
 
-  // ---------------- URL state
-  const q = params.get("q") ?? "";
+  // ---------------- URL state (search text is local, written to the URL after a pause)
+  const urlQ = params.get("q") ?? "";
+  const [q, setQ] = useState(urlQ);
+  const typing = useRef(false);
+  useEffect(() => { if (!typing.current) setQ(urlQ); }, [urlQ]);
   const filters = useMemo(() => Object.fromEntries(DIMS.map((d) => [d.key, parseSet(params.get(d.key))])) as Record<Dim, Set<string>>, [params]);
   const rankP = (params.get("rp") as Period) || "1Y";
   const dense = params.get("d") !== "c";
@@ -67,6 +70,12 @@ export default function Screener() {
     const s = p.toString();
     router.replace(s ? `${pathname}?${s}` : pathname, { scroll: false });
   }, [params, pathname, router]);
+
+  useEffect(() => {
+    if (q === urlQ) { typing.current = false; return; }
+    const id = setTimeout(() => { typing.current = false; setParam({ q: q || null }); }, 250);
+    return () => clearTimeout(id);
+  }, [q, urlQ, setParam]);
 
   const toggleFilter = (dim: Dim, v: string) => {
     const s = new Set(filters[dim]);
@@ -203,7 +212,7 @@ export default function Screener() {
         </span>
         <div className="ml-auto flex items-center gap-2 text-sm">
           <input
-            ref={searchRef} value={q} onChange={(e) => setParam({ q: e.target.value || null })}
+            ref={searchRef} value={q} onChange={(e) => { typing.current = true; setQ(e.target.value); }}
             placeholder="Search  ( / )" aria-label="Search schemes"
             className="border border-line bg-panel rounded px-2 py-1 w-56 outline-none focus:border-accent"
           />
@@ -241,7 +250,7 @@ export default function Screener() {
         ))}
         <div className="flex items-center gap-3 text-muted pt-0.5">
           <span className="num">{rows.length} of {all.length} variants</span>
-          {anyFilter && <button className="text-accent" onClick={() => router.replace(pathname)}>Clear all</button>}
+          {anyFilter && <button className="text-accent" onClick={() => { setQ(""); router.replace(pathname); }}>Clear all</button>}
           <span className="ml-auto text-xs">
             Keys: / search · j/k move · c compare · † return includes the predecessor code's history (as NPS Trust publishes it)
           </span>

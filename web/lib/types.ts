@@ -19,6 +19,7 @@ export interface Row {
   pf_name: string;
   scheme_key: string;
   family: string;
+  family_group: string;
   asset_class: string | null;
   tier: string | null;
   plan: string;

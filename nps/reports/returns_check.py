@@ -8,26 +8,20 @@ raw responses, and compare with mart_variant_return rounded half-up to 2 decimal
 from __future__ import annotations
 
 import html
-import json
 import random
-import re
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from urllib.parse import urlencode
 
 import sqlalchemy as sa
-from selectolax.lexbor import LexborHTMLParser
 
 from nps import config, raw_store
 from nps.db import DB
 from nps.http import PoliteClient
-from nps.sources import npst
 
-YEARS = {"1": "1Y", "3": "3Y", "5": "5Y", "7": "7Y", "10": "10Y", "inception": "SI"}
-MONTHS = {m: i for i, m in enumerate(["january", "february", "march", "april", "may", "june", "july", "august",
-                                      "september", "october", "november", "december"], 1)}
+from nps.sources.npst_returns import YEARS, discover_categories, pf_matches as _pf_matches
+from nps.sources import npst_returns
 
 
 @dataclass
@@ -42,28 +36,6 @@ class Cmp:
     uses_link: bool
     status: str  # match | mismatch | ours_missing | theirs_missing
     url: str
-
-
-def discover_categories(client: PoliteClient) -> tuple[dict[str, str], date | None]:
-    cats: dict[str, str] = {}
-    as_on = None
-    for sec in npst.SECTORS:
-        r = client.get(npst.RETURNS_PAGE + "?" + urlencode({"scheme_sector_data": sec}))
-        r.raise_for_status()
-        tree = LexborHTMLParser(r.text)
-        for o in tree.css("select#edit-category-wrapper-scheme-category-data option"):
-            v = o.attributes.get("value")
-            if v:
-                cats[v] = re.sub(r"\s+", " ", o.text(strip=True))
-        m = re.search(r"Returns as on (\d{1,2})(?:st|nd|rd|th)? (\w+),? (\d{4})", r.text)
-        if m and m.group(2).lower() in MONTHS:
-            as_on = date(int(m.group(3)), MONTHS[m.group(2).lower()], int(m.group(1)))
-    return cats, as_on
-
-
-def _pf_matches(chart_name: str, pf_short: str, pf_name: str) -> bool:
-    c = chart_name.upper()
-    return c in pf_short.upper().split() or c in pf_name.upper().replace(".", " ").split()
 
 
 def _round2(e4: int) -> Decimal:
@@ -92,11 +64,10 @@ def build(db: DB, client: PoliteClient, progress=None) -> tuple[Path, dict]:
     for i, (cid, label, y) in enumerate(jobs, 1):
         if progress:
             progress(i, len(jobs), f"{label} {YEARS[y]}")
-        url = npst.BASE + "weekly-graphs-details?" + urlencode({"graphchan": cid, "wyear": y})
+        url = npst_returns.url(cid, y)
         resp = client.get(url)
         raw_store.store(db, "npst_returns", resp)
-        body = resp.text.split("###", 1)[0].strip()
-        theirs = json.loads(body) if body.startswith("[") else []
+        theirs = [{"name": it.pf_label, "y": it.value} for it in npst_returns.parse(resp.text, y)]
         period = YEARS[y]
         cands = by_label.get(label, [])
         seen_codes = set()
@@ -104,8 +75,7 @@ def build(db: DB, client: PoliteClient, progress=None) -> tuple[Path, dict]:
             name = str(item.get("name", ""))
             if name.lower() == "benchmark":
                 continue
-            val = item.get("y")
-            their_v = None if val is None else Decimal(str(val))
+            their_v = item.get("y")
             match = [v for v in cands if _pf_matches(name, v.short_name or "", v.name)]
             if len(match) != 1:
                 results.append(Cmp(label, period, name, their_v, None, None, None, False, "ours_missing", url))

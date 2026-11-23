@@ -73,3 +73,15 @@ def test_ranks_share_ties_and_skip_stale():
                                         ("6M", date(2026, 5, 20)), ("10Y", date(2016, 11, 20))])
 def test_target_dates(p, expected):
     assert R.target_date(date(2026, 11, 20), p) == expected
+
+
+def test_si_starts_at_published_inception_date():
+    # NAV flat at 10 from 5 May; NPS Trust's inception is 15 May -> SI starts there, not at the first row
+    s = series([(date(2009, 5, 5), 10_000_000), (date(2009, 5, 15), 10_000_000), (date(2009, 5, 18), 10_050_000),
+                (date(2026, 11, 20), 59_131_700)])
+    s.inception = date(2009, 5, 15)
+    row = R.period_row(s, "SI", date(2026, 11, 20), 59_131_700)
+    assert row["start_date"] == date(2009, 5, 15) and row["note"] is None
+    s.inception = None
+    row = R.period_row(s, "SI", date(2026, 11, 20), 59_131_700)
+    assert row["start_date"] == date(2009, 5, 5) and row["note"].startswith("from first NAV")

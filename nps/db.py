@@ -6,6 +6,7 @@ the tables by reflection, so there is no second copy of the schema to drift.
 
 from __future__ import annotations
 
+import threading
 from functools import lru_cache
 
 import sqlalchemy as sa
@@ -67,6 +68,15 @@ class _Tables:
             raise AttributeError(name) from None
 
 
-@lru_cache(maxsize=4)
+_lock = threading.Lock()
+
+
 def get_db(url: str | None = None) -> DB:
+    """One DB per URL per process. Thread-safe: migrations must never run concurrently."""
+    with _lock:
+        return _get_db(url)
+
+
+@lru_cache(maxsize=4)
+def _get_db(url: str | None) -> DB:
     return DB(url)

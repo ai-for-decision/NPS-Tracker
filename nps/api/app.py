@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from datetime import date, timedelta
-from pathlib import Path
 
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException
@@ -79,6 +78,16 @@ def create_app(db_factory=db_dep) -> FastAPI:
                  .where(t.nav_daily.c.nav_date >= spark_from).order_by(t.nav_daily.c.code, t.nav_daily.c.nav_date))
             for code, d, v in c.execute(q):
                 spark[code].append((_d(d), v))
+        pfs_per_family = defaultdict(set)
+        for v in meta_rows:
+            if v.classified:
+                pfs_per_family[v.family].add(v.pfm_id)
+
+        def family_group(v) -> str:
+            if not v.classified:
+                return "Not in NPS Trust's scheme list"
+            return v.family if len(pfs_per_family[v.family]) > 1 else "Fund-specific schemes"
+
         cur = defaultdict(dict)
         before = defaultdict(dict)
         for r in rets:
@@ -105,7 +114,8 @@ def create_app(db_factory=db_dep) -> FastAPI:
             weekly = [round(val / 1e6, 4) for i, (d, val) in enumerate(pts) if i % 5 == 0 or i == len(pts) - 1]
             rows.append({
                 "code": v.code, "pfm_id": v.pfm_id, "pf": v.short_name or v.pf_name, "pf_name": v.pf_name,
-                "scheme_key": v.scheme_key, "family": v.family, "asset_class": v.asset_class, "tier": v.tier,
+                "scheme_key": v.scheme_key, "family": v.family, "family_group": family_group(v),
+                "asset_class": v.asset_class, "tier": v.tier,
                 "plan": v.plan, "sector": v.sector, "label": v.short_label or v.published_name,
                 "name": v.published_name, "classified": bool(v.classified),
                 "nav": any_r.end_nav_e6 / 1_000_000, "nav_date": _d(any_r.end_date),

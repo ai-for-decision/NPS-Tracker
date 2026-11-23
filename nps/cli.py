@@ -88,9 +88,15 @@ def run_daily() -> None:
     from nps.http import PoliteClient
     from nps.jobs import nav
 
+    from nps.jobs import inception
+
     def job(db):
         with PoliteClient() as client:
             d = _nav_detail(nav.run_daily(db, client))
+            if inception.stale(db):
+                inc = inception.refresh(db, client)
+                d["errors"] = d["errors"] + inc.pop("errors")
+                d.update(inc)
         d.update(_compute(db))
         return d
 
@@ -106,7 +112,7 @@ def run_backfill(
     from datetime import date
 
     from nps.http import PoliteClient
-    from nps.jobs import nav
+    from nps.jobs import inception, nav
 
     since = date.fromisoformat(from_ + "-01") if from_ else None
 
@@ -114,7 +120,11 @@ def run_backfill(
         with PoliteClient() as client, console.status("starting...") as st:
             s = nav.run_backfill(db, client, since=since, codes=code or None,
                                  progress=lambda i, n, c: st.update(f"NAV history {i}/{n}: {c}"))
+            st.update("NPS Trust inception dates...")
+            inc = inception.refresh(db, client)
         d = _nav_detail(s)
+        d["errors"] = d["errors"] + inc.pop("errors")
+        d.update(inc)
         d.update(_compute(db))
         return d
 
@@ -179,7 +189,9 @@ def serve(
         subprocess.run([npm, "run", "build"], cwd=config.ROOT / "web", check=True, env=env,
                        stdout=subprocess.DEVNULL)
     from nps.api.app import create_app
+    from nps.db import get_db
 
+    get_db()  # migrate once, before any request
     url = f"http://127.0.0.1:{port}/"
     console.print(f"NPS Tracker running at [bold]{url}[/bold]  (Ctrl+C to stop)")
     if not no_browser:

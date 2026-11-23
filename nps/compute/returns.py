@@ -7,7 +7,8 @@ Definitions (M1):
 - End: the variant's latest NAV on or before the as-of date.
 - Start for a period: the calendar date end − period (1D = the previous NAV date; 1W = 7 days;
   months/years by calendar, day clipped to month end; YTD = 31 Dec of the previous year;
-  SI = first NAV). If that date has no NAV, use the latest NAV before it, at most 10 days earlier.
+  SI = NPS Trust's published inception date, or the first NAV if NPS Trust publishes none).
+  If that date has no NAV, use the latest NAV before it, at most 10 days earlier.
   If the series doesn't reach that far back, the return is not available (never estimated).
 - Return: absolute % for periods up to 1 year; CAGR for longer periods using actual days,
   (end/start)^(365/days) − 1, where days = end date − start date. This is NPS Trust's convention
@@ -59,6 +60,7 @@ class Series:
     dates: list[date]
     navs: list[int]  # nav_e6
     link_date: date | None
+    inception: date | None = None
 
     def at_or_before(self, d: date, max_back: int = MAX_LOOKBACK_DAYS) -> tuple[date, int] | None:
         i = bisect.bisect_right(self.dates, d) - 1
@@ -89,7 +91,14 @@ def period_row(s: Series, period: str, end: date, end_e6: int) -> dict:
         if start and (end - start[0]).days > MAX_LOOKBACK_DAYS:
             start = None
     elif period == "SI":
-        start = (s.dates[0], s.navs[0])
+        if s.inception and s.inception >= s.dates[0]:
+            start = s.at_or_before(s.inception)
+        else:
+            start = (s.dates[0], s.navs[0])
+            row["note"] = "from first NAV (no published inception date)"
+        if start is None:
+            row["note"] = "no NAV near the inception date"
+            return row
     else:
         tgt = target_date(end, period)
         start = None if tgt < s.dates[0] else s.at_or_before(tgt)
@@ -109,6 +118,8 @@ def load_series(db: DB) -> tuple[dict[str, Series], dict[str, str]]:
         for code, d, v in conn.execute(sa.select(t.nav_daily.c.code, t.nav_daily.c.nav_date, t.nav_daily.c.nav_e6)):
             raw[code].append((d if isinstance(d, date) else date.fromisoformat(str(d)), v))
         links = {r.code: (r.predecessor_code, r.link_date) for r in conn.execute(sa.select(t.variant_link))}
+        inceptions = {r.code: (r.inception_date if isinstance(r.inception_date, date) else date.fromisoformat(str(r.inception_date)))
+                      for r in conn.execute(sa.select(t.variant_inception))}
         cats = {r.code: category_of(r.short_label, r.published_name)
                 for r in conn.execute(sa.select(t.variant.c.code, t.variant.c.short_label, t.variant.c.published_name))}
     series: dict[str, Series] = {}
@@ -122,7 +133,7 @@ def load_series(db: DB) -> tuple[dict[str, Series], dict[str, str]]:
             own = [p for p in pts if p[0] >= ld]
             if pred_pts:
                 pts, link_date = pred_pts + own, ld
-        series[code] = Series([p[0] for p in pts], [p[1] for p in pts], link_date)
+        series[code] = Series([p[0] for p in pts], [p[1] for p in pts], link_date, inceptions.get(code))
     return series, cats
 
 
