@@ -41,12 +41,23 @@ export default function Screener() {
   const searchRef = useRef<HTMLInputElement>(null);
   const tableRef = useRef<HTMLTableSectionElement>(null);
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    Promise.all([fetch("/api/screener").then((r) => r.json()), fetch("/api/meta").then((r) => r.json())])
+    // Never wait forever: time out after 15 s and offer a retry.
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 15_000);
+    const get = (u: string) => fetch(u, { signal: ctl.signal, cache: "no-store" }).then((r) => {
+      if (!r.ok) throw new Error(`${u} returned HTTP ${r.status}`);
+      return r.json();
+    });
+    setError(null);
+    Promise.all([get("/api/screener"), get("/api/meta")])
       .then(([s, m]) => { setData(s); setMeta(m); })
-      .catch((e) => setError(String(e)));
+      .catch((e) => setError(e?.name === "AbortError" ? "the local server did not answer within 15 s" : String(e?.message ?? e)))
+      .finally(() => clearTimeout(timer));
     setDark(document.documentElement.classList.contains("dark"));
-  }, []);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [attempt]);
 
   // ---------------- URL state (search text is local, written to the URL after a pause)
   const urlQ = params.get("q") ?? "";
@@ -257,7 +268,12 @@ export default function Screener() {
         </div>
       </section>
 
-      {error && <div className="p-4 text-neg">Could not load data: {error}</div>}
+      {error && (
+        <div className="p-4 text-neg">
+          Could not load data: {error}. Is <code>nps serve</code> running?{" "}
+          <button className="underline text-accent" onClick={() => setAttempt((a) => a + 1)}>Retry</button>
+        </div>
+      )}
       {!data && !error && <div className="p-4 text-muted">Loading…</div>}
 
       {data && (

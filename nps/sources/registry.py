@@ -20,7 +20,8 @@ class Source:
 
 SOURCES: list[Source] = [
     Source("nav_daily", "NPS Trust NAV (daily, all schemes)", "https://npstrust.org.in/nav-report-excel", "nav"),
-    Source("nav_history", "NPS Trust NAV (scheme-wise history)", "https://npstrust.org.in/scheme-wise-nav-report-excel", "nav"),
+    Source("nav_history", "NPS Trust NAV (scheme-wise history, SBI E Tier I, last 12 months)",
+           "https://npstrust.org.in/scheme-wise-nav-report-excel?navcatdataxls=PFM001&navyearselxls=12&navsubdataxls=SM001003", "nav"),
     Source("npst_scheme_return", "NPS Trust monthly scheme PDFs", "https://npstrust.org.in/archive/scheme-return", "nav"),
     Source("npst_disclosures", "NPS Trust PF portfolio links", "https://npstrust.org.in/disclosures", "pf"),
     Source("sbi", "SBI Pension Funds", "https://www.sbipensionfunds.co.in/disclosures/portfolio-details/", "pf"),
@@ -33,7 +34,7 @@ SOURCES: list[Source] = [
     Source("tata", "Tata Pension Fund", "https://tatapensionfund.com/public-disclosure-and-nav", "pf"),
     Source("axis", "Axis Pension Fund", "https://axispensionfund.com/public-disclosures/portfolio-details", "pf"),
     Source("dsp", "DSP Pension Fund", "https://www.dsppension.com/public-disclosures", "pf"),
-    Source("max_life", "Max Life Pension Fund", None, "pf", "Not linked on NPS Trust; to be found in M2"),
+    Source("max_life", "Max Life Pension Fund (likely now Axis)", "https://www.maxlifepensionfund.com/public-disclosure", "pf"),
     Source("nse", "NSE (bhavcopy, index pages)", "https://www.nseindia.com/", "market"),
     Source("nse_archives", "NSE archives (bhavcopy files)", "https://nsearchives.nseindia.com/", "market"),
     Source("amfi", "AMFI (market-cap classification)", "https://www.amfiindia.com/", "reference",
