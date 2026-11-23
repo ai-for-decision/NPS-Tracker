@@ -189,6 +189,21 @@ def run_portfolios(months: int = typer.Option(7, help="How many recent months to
     _run_job("portfolios", job)
 
 
+@run_app.command("mf")
+def run_mf(months: int = typer.Option(6, help="Months of portfolios per fund.")) -> None:
+    """Mutual-fund small-cap demo: 5 funds' NAVs (checked against AMFI) and monthly portfolios."""
+    from nps.http import PoliteClient
+    from nps.jobs import mf as mfjob
+
+    def job(db):
+        with PoliteClient(timeout=60) as client:
+            d = mfjob.run(db, client, months=months)
+        d.update(_compute(db))
+        return d
+
+    _run_job("mf", job)
+
+
 @app.command()
 def verify(
     month: str = typer.Option(None, help="YYYY-MM holdings month (M3). Omit to check NAV returns against NPS Trust."),

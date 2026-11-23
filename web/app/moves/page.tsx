@@ -14,16 +14,22 @@ interface Moves { month: string | null; complete_months: string[]; missing_schem
 export default function MovesPage() {
   const [mode, setMode] = useNumMode();
   const [month, setMonth] = useState<string>("");
+  const [universe, setUniverse] = useState<"nps" | "mf">("nps");
   const [data, setData] = useState<Moves | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    const q = month ? `?month=${month}` : "";
-    fetch(`/api/moves${q}`).then((r) => r.json()).then(setData).catch((e) => setErr(String(e)));
-  }, [month]);
+    fetch(`/api/moves?universe=${universe}${month ? `&month=${month}` : ""}`).then((r) => r.json()).then(setData).catch((e) => setErr(String(e)));
+  }, [month, universe]);
   return (
     <div className="min-h-screen">
       <header className="border-b border-line px-4 py-2 flex flex-wrap items-center gap-4">
         <Nav />
+        <div className="flex rounded border border-line overflow-hidden text-sm" role="group" aria-label="Universe">
+          {(["nps", "mf"] as const).map((u) => (
+            <button key={u} onClick={() => { setUniverse(u); setMonth(""); }}
+              className={`px-2 py-1 ${universe === u ? "bg-accent-soft text-accent" : "hover:bg-panel"}`}>{u === "nps" ? "NPS E Tier I" : "Small-cap MFs (demo)"}</button>
+          ))}
+        </div>
         {data && (
           <select value={month || data.month || ""} onChange={(e) => setMonth(e.target.value)} aria-label="Month"
             className="border border-line bg-panel rounded px-2 py-1 text-sm">

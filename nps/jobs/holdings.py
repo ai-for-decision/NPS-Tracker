@@ -57,7 +57,13 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
                                                            parser=pf_portfolio.PARSER_VERSION, status="quarantined", reason=reason))
         summary.quarantined.append(f"{stored.path.name[:12]}: {reason}")
         return
-    ps: ParsedSheet = sheets[family]
+    load_parsed(db, pf, f"pf_{pf}", stored, scheme_key, family, sheets[family], pf_portfolio.PARSER_VERSION, summary)
+
+
+def load_parsed(db: DB, pf: str, raw_source: str, stored: raw_store.Stored, scheme_key: str, family: str,
+                ps: ParsedSheet, parser: str, summary: LoadSummary) -> None:
+    """Gate (C8) and store one parsed sheet. Shared by pension funds and mutual funds."""
+    t = db.t
     with db.engine.begin() as c:  # an earlier layout failure for this same file is now resolved
         c.execute(t.portfolio_file.update().where(t.portfolio_file.c.raw_file_id == stored.raw_file_id,
                                                   t.portfolio_file.c.sheet.is_(None)).values(status="superseded"))
@@ -89,7 +95,7 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
         checks["failures"] = failures
         vals = dict(
             raw_file_id=stored.raw_file_id, pf=pf, scheme_key=scheme_key, sheet=ps.sheet, month=month, as_of=ps.as_of,
-            parser=pf_portfolio.PARSER_VERSION, status=status, aum_paise=_paise(g.aum), rows=len(ps.positions),
+            parser=parser, status=status, aum_paise=_paise(g.aum), rows=len(ps.positions),
             sum_weight_e6=_w_e6(g.sum_weight), sum_value_paise=_paise(g.sum_value),
             mapped_value_e6=int(g.mapped_share * 100 * 1_000_000), checks_json=json.dumps(checks),
             reason="; ".join(failures) or ("loaded with flag: " + "; ".join(g.flags) if g.flags else None))
@@ -121,7 +127,7 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
             c.execute(t.holding.insert(), list(recs.values()))
             summary.loaded.append(label + (" (flagged)" if g.flags else ""))
     if status == "quarantined":
-        raw_store.quarantine(db, f"pf_{pf}", stored.raw_file_id, f"{label}: {'; '.join(failures)}"[:2000])
+        raw_store.quarantine(db, raw_source, stored.raw_file_id, f"{label}: {'; '.join(failures)}"[:2000])
 
 
 def fetch_recent(db: DB, client: PoliteClient, pf: str, family: str = "SCHEME E - TIER I", months: int = 7) -> LoadSummary:

@@ -177,12 +177,15 @@ def router(db_dep) -> APIRouter:
         }
 
     @r.get("/moves")
-    def moves(month: date | None = None, limit: int = 100, db: DB = Depends(db_dep)):
+    def moves(month: date | None = None, limit: int = 100, universe: str = "nps", db: DB = Depends(db_dep)):
         """Biggest |flow ₹| across schemes, for one month in which every scheme with holdings is loaded (C7)."""
+        from nps.api.analytics import in_universe
+
         t = db.t
         m = t.mart_holding_change
         with db.engine.connect() as c:
-            sms = c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
+            sms = [s for s in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
+                   if in_universe(s.scheme_key, universe)]
             by_month = defaultdict(set)
             for s in sms:
                 by_month[_d(s.month)].add(s.scheme_key)
@@ -196,7 +199,8 @@ def router(db_dep) -> APIRouter:
                              .join(t.instrument, t.instrument.c.instrument_id == m.c.instrument_id)
                              .join(t.scheme, t.scheme.c.scheme_key == m.c.scheme_key)
                              .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id)
-                             .where(m.c.month == month, m.c.flow_paise.is_not(None))
+                             .where(m.c.month == month, m.c.flow_paise.is_not(None),
+                                    m.c.scheme_key.in_(sorted({s.scheme_key for s in sms})))
                              .order_by(sa.func.abs(m.c.flow_paise).desc()).limit(max(1, min(limit, 500)))).all()
         missing = sorted(schemes - by_month.get(month, set()))
         return {"month": month, "complete_months": complete, "missing_schemes": missing,

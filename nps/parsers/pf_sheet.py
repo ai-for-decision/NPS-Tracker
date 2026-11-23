@@ -15,7 +15,32 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-ISIN_RE = re.compile(r"^IN[A-Z0-9]{9}\d$")
+_ISIN_SHAPE = re.compile(r"^IN[A-Z0-9]{9}\d$")
+
+
+def isin_valid(code: str) -> bool:
+    """Shape + ISO 6166 check digit (Luhn over letters expanded to numbers). Made-up codes such as
+    Groww's 'INTREP030826' for TREPS fail here and fall back to the name."""
+    if not _ISIN_SHAPE.match(code):
+        return False
+    digits = "".join(str(int(ch, 36)) for ch in code[:-1])
+    total = 0
+    for i, ch in enumerate(reversed(digits)):
+        d = int(ch)
+        if i % 2 == 0:
+            d *= 2
+            d = d - 9 if d > 9 else d
+        total += d
+    return (10 - total % 10) % 10 == int(code[-1])
+
+
+class _IsinMatcher:  # keeps the ISIN_RE.match(...) call sites working
+    @staticmethod
+    def match(code: str) -> bool:
+        return isin_valid(code)
+
+
+ISIN_RE = _IsinMatcher()
 
 
 class LayoutUnknown(ValueError):
@@ -55,24 +80,26 @@ class ParsedSheet:
     grand_total: Total
     nav: Decimal | None = None
     notes: list[str] = field(default_factory=list)
+    value_header: str = ""
+    weight_header: str = ""
 
 
 HEADER_KEYS = {
     "isin": re.compile(r"^isin", re.I),
-    "name": re.compile(r"^(particulars|name of the instrument)", re.I),
+    "name": re.compile(r"^(particulars|name of (the )?instrument)", re.I),
     "industry": re.compile(r"^industry", re.I),
     "quantity": re.compile(r"^quantity", re.I),
-    "value": re.compile(r"market value", re.I),
-    "weight": re.compile(r"%\s*of\s*portfolio", re.I),
+    "value": re.compile(r"market\s*(/\s*fair\s*)?value", re.I),
+    "weight": re.compile(r"%\s*(of\s*portfolio|to\s*(nav|net\s*assets|aum))", re.I),
     "rating": re.compile(r"^rating", re.I),
 }
 NON_ISIN_KINDS = [
-    ("treps", re.compile(r"\bTREPS\b|tri[- ]?party repo", re.I)),
-    ("nca", re.compile(r"net current assets?", re.I)),
-    ("cash", re.compile(r"^cash\b|cash\s*/\s*cash equivalent", re.I)),
+    ("treps", re.compile(r"\bTREPS\b|tri[- ]?party repo|clearing corporation of india", re.I)),
+    ("nca", re.compile(r"net current assets?|net receivables?", re.I)),
+    ("cash", re.compile(r"^cash\b|cash\s*/\s*cash equivalent|cash margin", re.I)),
     ("mf_aggregate", re.compile(r"money market mutual funds?", re.I)),
 ]
-TOTAL_RE = re.compile(r"\b(sub\s*-?\s*total|grand\s+total)\b|^\s*total\s*$", re.I)
+TOTAL_RE = re.compile(r"\b(sub\s*-?\s*total|grand\s+total)\b|^\s*total\b", re.I)
 GRAND_RE = re.compile(r"\bgrand\s+total\b", re.I)
 
 
@@ -95,7 +122,7 @@ def parse_date(v) -> date | None:
     s = str(v).strip()
     for pat, fmt in [(r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"), (r"\d{2}-\d{2}-\d{4}", "%d-%m-%Y"),
                      (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"), (r"[A-Z][a-z]{2} \d{1,2},\s?\d{4}", "%b %d,%Y"),
-                     (r"[A-Z][a-z]{3,8} \d{1,2},\s?\d{4}", "%B %d,%Y")]:
+                     (r"[A-Z][a-z]{3,8} \d{1,2},\s?\d{4}", "%B %d,%Y"), (r"\d{2}-[A-Za-z]{3}-\d{4}", "%d-%b-%Y")]:
         m = re.search(pat, s)
         if m:
             try:
@@ -207,4 +234,6 @@ def read(sheet: str, rows: list[list], as_of_label: re.Pattern, scheme_label: re
         raise LayoutUnknown(f"{sheet}: no GRAND TOTAL row")
     if grand.market_value is None:
         raise LayoutUnknown(f"{sheet}: GRAND TOTAL has no market value in the value column")
-    return ParsedSheet(sheet, fund, scheme, as_of, positions, subtotals, grand, nav)
+    hdr = rows[header_row]
+    return ParsedSheet(sheet, fund, scheme, as_of, positions, subtotals, grand, nav,
+                       value_header=str(hdr[cols["value"]]), weight_header=str(hdr[cols["weight"]]))

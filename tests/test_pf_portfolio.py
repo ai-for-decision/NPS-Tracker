@@ -182,3 +182,10 @@ def test_duplicate_isin_same_price_is_combined_and_flagged():
     lot.market_value *= 2  # same ISIN, different price: still a failure
     g = gates.check(ps, inst)
     assert not g.passed and "twice" in g.failures[-1]
+
+
+@pytest.mark.parametrize("code,ok", [("INE090A01021", True), ("INE040A01034", True), ("INF200K01TK5", True),
+                                     ("INE2OVN25015", True), ("INTREP030826", False), ("INE090A01022", False), ("INLOHIACORPL", False)])
+def test_isin_check_digit(code, ok):
+    from nps.parsers.pf_sheet import isin_valid
+    assert isin_valid(code) is ok

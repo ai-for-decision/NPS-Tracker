@@ -22,6 +22,7 @@ export function fmtDate(iso: string | null | undefined): string {
 export const SECTOR_LABEL: Record<string, string> = {
   "government-sector": "Government",
   "non-government-sector": "Non-government",
+  "mutual-fund": "Mutual fund (demo)",
 };
 
 export const ASSET_LABEL: Record<string, string> = { E: "Equity (E)", C: "Corporate debt (C)", G: "Govt securities (G)", A: "Alternative (A)" };

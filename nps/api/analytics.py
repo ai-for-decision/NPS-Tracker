@@ -26,9 +26,15 @@ def _f(x: Decimal | None, dp: int = 4):
     return None if x is None else float(round(x, dp))
 
 
-def _load(c, t, month: date, schemes: set[str] | None = None):
+def in_universe(scheme_key: str, universe: str) -> bool:
+    """'nps' = pension-fund schemes; 'mf' = mutual-fund demo schemes (manager ids start with 'MF')."""
+    is_mf = scheme_key.startswith("MF")
+    return is_mf if universe == "mf" else not is_mf
+
+
+def _load(c, t, month: date, schemes: set[str] | None = None, universe: str = "nps"):
     sms = {r.scheme_key: r for r in c.execute(sa.select(t.scheme_month).where(t.scheme_month.c.month == month))
-           if schemes is None or r.scheme_key in schemes}
+           if (schemes is None and in_universe(r.scheme_key, universe)) or (schemes is not None and r.scheme_key in schemes)}
     rows = c.execute(sa.select(t.holding.c.scheme_key, t.holding.c.instrument_id, t.holding.c.market_value_paise,
                                t.instrument.c.name, t.instrument.c.isin, t.instrument.c.asset_type)
                      .join(t.instrument, t.instrument.c.instrument_id == t.holding.c.instrument_id)
@@ -40,8 +46,9 @@ def _load(c, t, month: date, schemes: set[str] | None = None):
     return sms, hs
 
 
-def _months(c, t):
-    sms = c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
+def _months(c, t, universe: str = "nps"):
+    sms = [s for s in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
+           if in_universe(s.scheme_key, universe)]
     by = defaultdict(set)
     for s in sms:
         by[_d(s.month)].add(s.scheme_key)
@@ -53,14 +60,14 @@ def router(db_dep) -> APIRouter:
     r = APIRouter(prefix="/api")
 
     @r.get("/analytics")
-    def analytics(month: date | None = None, db: DB = Depends(db_dep)):
+    def analytics(month: date | None = None, universe: str = "nps", db: DB = Depends(db_dep)):
         t = db.t
         with db.engine.connect() as c:
-            months, complete, by = _months(c, t)
+            months, complete, by = _months(c, t, universe)
             if not months:
                 return {"month": None, "schemes": [], "matrix": []}
             month = month or (complete[-1] if complete else months[-1])
-            sms, hs = _load(c, t, month)
+            sms, hs = _load(c, t, month, universe=universe)
             prev = prev_month(month)
             aum_prev = {r.scheme_key: r.aum_paise for r in c.execute(sa.select(t.scheme_month).where(t.scheme_month.c.month == prev))}
             m = t.mart_holding_change
@@ -97,7 +104,7 @@ def router(db_dep) -> APIRouter:
                 ov = overlap(hs[a], hs[b])
                 matrix.append({"a": a, "b": b, "overlap_w": _f(ov["overlap_w"], 2), "common": ov["common"], "jaccard": _f(ov["jaccard"], 3)})
         missing = sorted({s for ks in by.values() for s in ks} - set(sms))
-        return {"month": month, "months": months, "complete_months": complete, "cap_list_period": period,
+        return {"month": month, "universe": universe, "months": months, "complete_months": complete, "cap_list_period": period,
                 "missing_schemes": missing, "schemes": out, "matrix": matrix}
 
     @r.get("/overlap")
