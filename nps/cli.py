@@ -130,9 +130,12 @@ def run_daily() -> None:
         with PoliteClient() as client:
             d = _nav_detail(nav.run_daily(db, client))
             if inception.stale(db):
+                from nps.sources import npst_msf
+
                 inc = inception.refresh(db, client)
                 d["errors"] = d["errors"] + inc.pop("errors")
                 d.update(inc)
+                d.update(npst_msf.refresh(db, client))  # weekly, with the inception dates
             if _poll_portfolios_today(db):
                 pr = _portfolios(db, client)
                 d["errors"] += pr.pop("errors")

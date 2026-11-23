@@ -15,7 +15,7 @@ import { ASSET_LABEL, SECTOR_LABEL, fmtDate, nav, pctText } from "@/lib/format";
 import { Sparkline } from "./Sparkline";
 import { Nav } from "./Nav";
 
-type Dim = "pf" | "fam" | "ac" | "tier" | "plan" | "sec";
+type Dim = "pf" | "fam" | "ac" | "tier" | "plan" | "sec" | "msf";
 const DIMS: { key: Dim; label: string; get: (r: Row) => string; show: (v: string, rows: Row[]) => string }[] = [
   { key: "pf", label: "Pension fund", get: (r) => r.pfm_id, show: (v, rows) => rows.find((r) => r.pfm_id === v)?.pf ?? v },
   { key: "ac", label: "Asset class", get: (r) => r.asset_class ?? "Other", show: (v) => ASSET_LABEL[v] ?? v },
@@ -23,6 +23,7 @@ const DIMS: { key: Dim; label: string; get: (r: Row) => string; show: (v: string
   { key: "plan", label: "Variant", get: (r) => r.plan, show: (v) => (v === "NA" ? "Single" : v === "GS" ? "GS (govt sector)" : v) },
   { key: "sec", label: "Sector", get: (r) => r.sector ?? "unlisted", show: (v) => SECTOR_LABEL[v] ?? "Not in NPS Trust list" },
   { key: "fam", label: "Scheme", get: (r) => r.family_group, show: (v) => v },
+  { key: "msf", label: "MSF category", get: (r) => r.msf?.category ?? "Not MSF", show: (v) => v },
 ];
 
 function parseSet(s: string | null): Set<string> {
@@ -121,7 +122,8 @@ export default function Screener() {
         <div className="min-w-[15rem] max-w-[22rem]">
           <div className="font-medium truncate" title={r.name}>{r.pf} · {r.label}</div>
           <div className="text-xs text-muted truncate">
-            {r.code}{r.link ? ` · history before ${fmtDate(r.link.date)} is ${r.link.predecessor}` : ""}{!r.classified ? " · not in NPS Trust's scheme list" : ""}
+            {r.code}{r.msf ? ` · MSF: equity ${r.msf.equity_band}${r.msf.fixed_income_band && r.msf.fixed_income_band !== "-" ? `, fixed income ${r.msf.fixed_income_band}` : ""} · AUM ${r.msf.aum}` : ""}
+            {r.link ? ` · history before ${fmtDate(r.link.date)} is ${r.link.predecessor}` : ""}{!r.classified ? " · not in NPS Trust's scheme list" : ""}
           </div>
         </div>
       ),
@@ -264,7 +266,7 @@ export default function Screener() {
           <span className="num">{rows.length} of {all.length} variants</span>
           {anyFilter && <button className="text-accent" onClick={() => { setQ(""); router.replace(pathname); }}>Clear all</button>}
           <span className="ml-auto text-xs">
-            Keys: / search · j/k move · c compare · † return includes the predecessor code's history (as NPS Trust publishes it)
+            Keys: / search · j/k move · c compare · † return includes the predecessor code's history (as NPS Trust publishes it) · MSF category = our grouping of NPS Trust's published equity band
           </span>
         </div>
       </section>

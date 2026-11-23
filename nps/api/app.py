@@ -75,6 +75,10 @@ def create_app(db_factory=db_dep) -> FastAPI:
             ).all()
             rets = c.execute(sa.select(m).where(m.c.as_of.in_([a for a in (as_of, prev) if a]))).all()
             links = {r.code: (r.predecessor_code, _d(r.link_date)) for r in c.execute(sa.select(t.variant_link))}
+            msf = {r.code: {"category": r.category, "equity_band": r.equity_band, "fixed_income_band": r.fixed_income_band,
+                            "aum": r.aum_text, "as_on": r.as_on_text}
+                   for r in c.execute(sa.select(t.msf_variant.c.code, t.msf_scheme).join(
+                       t.msf_scheme, t.msf_scheme.c.id == t.msf_variant.c.msf_id))}
             spark_from = as_of - timedelta(days=366)
             spark = defaultdict(list)
             q = (sa.select(t.nav_daily.c.code, t.nav_daily.c.nav_date, t.nav_daily.c.nav_e6)
@@ -87,6 +91,8 @@ def create_app(db_factory=db_dep) -> FastAPI:
                 pfs_per_family[v.family].add(v.pfm_id)
 
         def family_group(v) -> str:
+            if v.code in msf:
+                return "MSF schemes"
             if not v.classified:
                 return "Not in NPS Trust's scheme list"
             return v.family if len(pfs_per_family[v.family]) > 1 else "Fund-specific schemes"
@@ -124,7 +130,7 @@ def create_app(db_factory=db_dep) -> FastAPI:
                 "name": v.published_name, "classified": bool(v.classified),
                 "nav": any_r.end_nav_e6 / 1_000_000, "nav_date": _d(any_r.end_date),
                 "link": None if v.code not in links else {"predecessor": links[v.code][0], "date": links[v.code][1]},
-                "returns": returns, "spark": weekly,
+                "returns": returns, "spark": weekly, "msf": msf.get(v.code),
             })
         return {"as_of": as_of, "rank_change_vs": prev, "rows": rows}
 

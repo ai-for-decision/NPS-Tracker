@@ -33,6 +33,7 @@ export interface Row {
   link: { predecessor: string; date: string } | null;
   returns: Partial<Record<Period, Ret>>;
   spark: number[];
+  msf: { category: string; equity_band: string; fixed_income_band: string; aum: string; as_on: string } | null;
 }
 
 export interface ScreenerData {
