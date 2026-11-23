@@ -1,0 +1,5 @@
+pf: kotak
+pfm_id: PFM005
+status: blocked (intermittent)
+page: https://www.kotakpensionfund.com/Kotak/Portfolio
+finding: Radware bot manager (redirect to validate.perfdrive.com, or an 8.7 KB challenge page). One request in three days returned the page. Not bypassed.

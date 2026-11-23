@@ -1,0 +1,6 @@
+pf: sbi
+pfm_id: PFM001
+status: blocked
+page: https://www.sbipensionfunds.co.in/disclosures/portfolio-details/
+finding: every request gets a browser-fingerprint bot check (/__verify/fp; tests navigator.webdriver, PhantomJS, etc.) instead of content. Not bypassed (CLAUDE.md rule 7).
+options: ask SBI PF for a machine-readable feed / allow-list; NPS Trust consolidated data if any; operator decision.

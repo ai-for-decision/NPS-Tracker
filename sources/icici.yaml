@@ -1,0 +1,12 @@
+pf: icici
+pfm_id: PFM007
+status: ok
+page: https://www.icicipension.in/public_disclosure/portfolio_details   # Next.js; month/year picker
+needs_js: false (the page's data comes from a JSON API)
+discovery: GET https://api.icicipension.in/get_check/portfolio/<mon>/<yyyy>  (mon = oct, sep, ...)
+api_returns: data[0].attributes.Scheme_Details.data.attributes.url = presigned S3 link, EXPIRES IN 15 MIN -> fetch immediately
+format: xls (BIFF), ONE workbook per month, sheet per scheme ("Scheme E - Tier l" - note lowercase L, not I)
+header: 'rows Name of the scheme, Portfolio Statement as on 2026-10-30; table header row 5'
+fields: {isin: yes, quantity: yes, market_value: yes, pct_portfolio: yes (fraction), industry: yes, rating: yes}
+publish_day: Oct 2026 published 5 Nov 2026
+latest_fetched: data/raw/pf_icici/2026-11/e0cddcc5...568.xls

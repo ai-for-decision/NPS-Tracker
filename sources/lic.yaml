@@ -1,0 +1,14 @@
+pf: lic
+pfm_id: PFM003
+status: ok
+page: https://www.licpensionfund.in/index.php/public-disclosures/portfolio-disclosures
+needs_js: false
+discovery: static HTML table (Sr. No. | Title Name | Download), 10 files per page, paginated ?page=N (53 pages on 24 Nov 2026)
+link_pattern: /resources/uploads/PageContentPdf/<numeric id>.xlsx   # id looks like an upload timestamp
+titles: 'scheme only ("E TIER 1 Scheme"); NO month in title -> month read from file ("Portfolio Statement as on : 30-10-2026")'
+format: xlsx, one file per scheme per month, sheet "05" for E Tier I
+fields: {isin: yes, quantity: yes, market_value: yes, pct_portfolio: yes (fraction), industry: yes, rating: yes}
+history: 53 pages x 10 files -> roughly 4+ years of monthly files (to confirm in M3)
+publish_day: ~2nd-5th of following month (Oct 2026 file id ~ 3 Nov 2026)
+latest_fetched: data/raw/pf_lic/2026-11/65a41601...e51.xlsx (E Tier I, as on 30-10-2026)
+notes: TLS chain incomplete; OS trust store fixes it.

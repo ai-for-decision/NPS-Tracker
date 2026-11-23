@@ -1,0 +1,5 @@
+pf: uti
+pfm_id: PFM002
+status: blocked
+page: https://www.utipension.com/retirement-solutions?ID=3
+finding: Radware bot-manager page ("Radware Page" loader) instead of content. Not bypassed.

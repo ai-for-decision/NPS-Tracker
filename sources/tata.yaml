@@ -1,0 +1,8 @@
+pf: tata
+pfm_id: PFM011
+status: warn - site broken on 24 Nov 2026
+page: https://tatapensionfund.com/public-disclosure-and-nav   # served with HTTP 502 but renders in a browser
+needs_js: yes
+discovery: page calls /<token>/api/documents; responses are ENCRYPTED and decrypted client-side. We do not reverse-engineer that.
+today: the documents API returns 404 even in a real browser ("Loading documents..." forever) -> recheck daily
+plan: if it comes back, render with Playwright (a normal page load, no challenge involved) and read the visible links.

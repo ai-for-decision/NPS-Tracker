@@ -1,0 +1,12 @@
+pf: aditya_birla
+pfm_id: PFM010
+status: ok
+page: https://pensionfund.adityabirlacapital.com/public-disclosure
+needs_js: false
+discovery: 'static HTML links titled "Monthly Portfolio Reports: <Month> <YYYY>"'
+link_pattern: '/uploads/Portfolio_ABSLPM_<Mon>_<YYYY>_<hash>.xlsx (older: Monthly_Portfolio_Reports_<Month>_<YYYY>_<hash>.xlsx)'
+format: xlsx, ONE workbook per month, one sheet per scheme (Port_E1 = E Tier I, Port_E1I = E Tier II, Port_C1, Port_G1, ...)
+header: rows "NAME OF PENSION FUND", "SCHEME NAME", "MONTH 30-10-2026"; table header row 4
+fields: {isin: yes, quantity: yes, market_value: yes, pct_portfolio: yes (fraction), industry: yes, rating: yes}
+history: monthly back to at least Apr 2026 in this naming; older files with other names (e.g. Mar 2023)
+latest_fetched: data/raw/pf_aditya_birla/2026-11/8449af1e...fed.xlsx (Oct 2026)

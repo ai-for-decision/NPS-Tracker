@@ -116,6 +116,15 @@ def check_db(url: str | None = None) -> list[Check]:
 BOT_WALL_HOSTS = ("perfdrive.com", "shieldsquare", "hcaptcha", "challenges.cloudflare.com")
 
 
+BOT_PAGE_MARKERS = (b"/__verify/fp", b"Fingerprint.start(", b"cf-chl-", b"_Incapsula_Resource", b"perfdrive.com",
+                    b"<title>Radware Page</title>")
+
+
+def is_bot_challenge_page(body: bytes) -> bool:
+    head = body[:20_000]
+    return any(m in head for m in BOT_PAGE_MARKERS)
+
+
 def _site(url: str) -> str:
     host = urlsplit(url).netloc.lower()
     return host[4:] if host.startswith("www.") else host
@@ -137,6 +146,8 @@ def classify(src: Source, resp: httpx.Response | None, err: str | None) -> tuple
         msg += f"; redirected to {final_noq.geturl()}"
     if any(m in _site(final) for m in BOT_WALL_HOSTS) or "captcha" in final.lower():
         return FAIL, msg + " (bot-protection challenge; we do not bypass these)"
+    if is_bot_challenge_page(resp.content):
+        return FAIL, msg + " (page is a browser-fingerprint bot check, not content; we do not bypass these)"
     if code == 200:
         if size < 500:
             return WARN, msg + " (very small page; may need JavaScript)"

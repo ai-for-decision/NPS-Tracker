@@ -16,6 +16,8 @@ def test_classify():
     assert doctor.classify(SRC, resp(200, b"tiny"), None)[0] == doctor.WARN
     assert doctor.classify(SRC, resp(200, url="https://other.example/p"), None)[0] == doctor.WARN
     assert doctor.classify(SRC, resp(200, url="https://www.x.example/page"), None)[0] == doctor.OK
+    fp = b"<html><script>var Fingerprint=function(){};window.onload=function(){Fingerprint.start('/__verify/fp')}</script>" + b" " * 4000
+    assert doctor.classify(SRC, resp(200, fp), None)[0] == doctor.FAIL
     status, detail = doctor.classify(SRC, resp(200, url="https://validate.perfdrive.com/?ssr=SECRETIP"), None)
     assert status == doctor.FAIL and "bot-protection" in detail and "SECRETIP" not in detail
     assert doctor.classify(SRC, resp(403), None)[0] == doctor.FAIL

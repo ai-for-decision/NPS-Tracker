@@ -1,0 +1,12 @@
+pf: axis
+pfm_id: PFM013
+status: ok
+page: https://www.axispensionfund.com/public-disclosures/portfolio-details
+needs_js: false (WordPress JSON API)
+discovery: GET https://www.axispensionfund.com/wordpress/wp-json/wp/v2/portfolio_reports/?per_page=100  -> acf.{year, month, pdf_report}
+format: xlsx, ONE workbook per month, sheet per scheme ("Scheme E-Tier-I")
+header: labels in col A but ORDER differs from others ("Portfolio Statement as on" = row 2, "Oct 30,2026" text date) -> parse by label
+extra: month-end NAV block per variant (POP / DIRECT / GS) at sheet end
+fields: {isin: yes, quantity: yes, market_value: yes, pct_portfolio: yes (fraction), industry: yes, rating: yes}
+history: 50 reports (from ~Aug 2022; matches Max Life Pension Fund's start -> likely renamed, to confirm)
+latest_fetched: data/raw/pf_axis/2026-11/fdf221bc...ca6.xlsx

@@ -1,0 +1,14 @@
+pf: dsp
+pfm_id: PFM014
+status: ok
+page: https://www.dsppension.com/public-disclosures
+needs_js: false (links come from one POST)
+discovery: 'POST https://www.dsppension.com/fetch-disclosure-type-data  form {title: "<tab title>"} -> JSON-encoded HTML with links "Portfolio Disclosure - <Month> <YYYY>"'
+link_pattern: '/uploads/upload_disclosure/Monthly_Website_Portfolio_Form_<Mon>_<YYYY>.xlsx (inconsistent: Form__May, 31st_March, no Form_ in April 2026)'
+format: xlsx, ONE workbook per month, sheet per scheme ("Scheme E-Tier-I")
+header: 'Portfolio Statement as on 2026-10-30; table header row 5'
+extra: each sheet ends with month-end NAVs for GS / DIRECT / POP (cross-check for the POP NAV gap)
+fields: {isin: yes, quantity: yes, market_value: yes, pct_portfolio: yes (fraction), industry: yes}
+history: May 2024 onwards (DSP started 2024)
+latest_fetched: data/raw/pf_dsp/2026-11/863015ab...84e.xlsx
+TODO: PoliteClient needs a polite POST.

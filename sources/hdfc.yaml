@@ -1,0 +1,5 @@
+pf: hdfc
+pfm_id: PFM008
+status: blocked
+page: https://www.hdfcpension.com/public-disclosures/
+finding: HTTP 403 "Access Denied" for every path including robots.txt (WAF blocks automated clients). Not bypassed.

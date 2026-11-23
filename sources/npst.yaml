@@ -13,16 +13,12 @@ nav_daily:
 
 nav_history:
   discover: a[href$="/scheme-wise-nav-report-excel"] on the entry page
-  params: {navcatdataxls: PFM id, navyearselxls: "all" | "12" | "YYYY-MM-DD@YYYY-MM-DD", navsubdataxls: scheme code}
+  params: {navcatdataxls: PFM id, navyearselxls: "all or 12 or YYYY-MM-DD@YYYY-MM-DD", navsubdataxls: scheme code}
   header: [ID, DATE OF NAV, PFM ID, PFM NAME, SCHEME ID, SCHEME NAME, NAV VALUE]
   history_from: 2009-05-05 (SBI E Tier I)
   quirks:
-    - Since 1 Apr 2026 each Tier I/II scheme has POP, GS and/or DIRECT codes. The history for a new
-      code (e.g. SM001025 DIRECT) is joined: the old code's rows (SM001003) up to 31 Mar 2026, then
-      the new code. The new code starts at the old code's NAV (51.6234 on both sides).
-    - Asking for the POP code (SM001003) returns the DIRECT code's rows after 31 Mar 2026; the POP
-      code's own NAVs for 1 Apr - 19 Nov 2026 are not downloadable here. From now on the daily file
-      collects them. Gap is reported, never filled.
+    - 'Since 1 Apr 2026 each Tier I/II scheme has POP, GS and/or DIRECT codes. The history for a new code (e.g. SM001025 DIRECT) is joined: the old code''s rows (SM001003) up to 31 Mar 2026, then the new code. The new code starts at the old code''s NAV (51.6234 on both sides).'
+    - 'Asking for the POP code (SM001003) returns the DIRECT code''s rows after 31 Mar 2026; the POP code''s own NAVs for 1 Apr - 19 Nov 2026 are not downloadable here. From now on the daily file collects them. Gap is reported, never filled.'
 
 variant_labels:
   url: autogetdata?catdata=<PFM>&navsector=<government-sector|non-government-sector>
