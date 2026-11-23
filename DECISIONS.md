@@ -74,5 +74,8 @@
 ## 2026-11-24: Unrecognised instruments are kept, not dropped
 - Stored as `unclassified`, shown in the tracker and verify report, and counted as unmapped for the 98% gate. Explicit ISIN rules: 01 equity, 04 preference (name check), 25 REIT/InvIT (name check), INF mutual fund.
 
-## 2026-11-24: OPEN — Aditya Birla Sep/Oct 2026 quarantined
-- Their TREPS row shows 0.0% weight while holding ₹29.99 Cr (Oct): disclosed weights sum to 98.33% (Sep) / 99.05% (Oct). Value ÷ AUM is 0.95% and the file's own Sub Total B agrees. Strict C8 → quarantined. Operator to decide whether a weight gap fully explained by rows whose disclosed weight disagrees with value ÷ AUM may load (with those rows flagged).
+## 2026-11-24: C8 weight gate may pass when the gap is explained (operator decision)
+- **Problem:** Aditya Birla's Sep/Oct 2026 files show the TREPS row at 0.0% weight while holding ₹29.99 Cr (Oct); disclosed weights sum to 98.33% / 99.05%. Value ÷ AUM is 0.95% and the file's own Sub Total B agrees.
+- **Choice (operator: "Yes, load with flag", 24 Nov 2026):** a sheet whose disclosed weights miss 100% ± 0.5% still loads if at most 3 rows disagree with value ÷ AUM (by > 0.01 pp) and replacing just those rows' weights brings the sum within tolerance. All other gates must pass. The month is marked "loaded with flag", the rows are listed in the verify report, tracker banner and popup. Disclosed weights are stored unchanged.
+- **Still quarantined:** more than 3 disagreeing rows, missing rows (value ≠ AUM), unmapped value, duplicates, odd dates.
+- **Effect:** Aditya Birla Sep and Oct 2026 loaded (flagged, row 94 / row 91). Previously quarantined files are re-checked on the next run; their old reasons stay in the quarantine log, resolved.

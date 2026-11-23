@@ -77,11 +77,11 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 
 **Verified**
 - 82 tests pass (golden files for LIC Oct/Jul and Aditya Birla Oct/Aug; C2–C5 hand examples; loader idempotent; quarantine path).
-- Loaded: LIC Mar–Oct 2026 (8), Aditya Birla Apr–Aug 2026 (5). Every loaded month: Σ value = AUM exactly; 100% of value mapped.
+- Loaded: LIC Mar–Oct 2026 (8), Aditya Birla Apr–Oct 2026 (7; Sep/Oct flagged). Every loaded month: Σ value = AUM exactly; 100% of value mapped.
 - flow + price effect = Δ value to the paise on all 1,050 rows with both. verify_2026-08: 0/20 raw-vs-DB mismatches.
 - Spot check: Kotak Mahindra Bank, LIC Oct 2026: ₹1,82,79,83,544.80 / 39,60,103 sh = ₹461.60 (popup shows ₹461.60, source row 19).
 
 **Open**
-- Aditya Birla Sep/Oct quarantined (TREPS 0% weight cell) — operator decision.
+- ~~Aditya Birla Sep/Oct quarantined~~ → loaded with flag after operator decision (TREPS 0% weight cell; see DECISIONS).
 - M3 gate: operator checks 30 popups (reports/verify_2026-08.html §6).
 - M1 gate: operator's 20-row spot check still pending.

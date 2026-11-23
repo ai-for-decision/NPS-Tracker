@@ -13,6 +13,7 @@ export interface PopupData {
   notes: string | null; price: number | null; price_prev: number | null; price_source: string | null;
   q: number | null; q_prev: number | null; dq: number | null; dq_pct: number | null;
   v: number | null; v_prev: number | null; w: number | null; w_prev: number | null; passive_w: number | null;
+  w_disclosed: number | null; w_disclosed_differs: boolean;
   active_dw: number | null; drift_dw: number | null; flow: number | null; price_effect: number | null;
   r_i: number | null; r_p: number | null; rank: number | null; holders: number | null; holders_of: number | null;
   months_held: number; history: { month: string; q: number | null; w: number | null }[];
@@ -78,6 +79,10 @@ function Body({ d, mode }: { d: PopupData; mode: NumMode }) {
         {line("Months held", d.months_held)}
       </div>
       {d.history.length > 1 && <MiniBars hist={d.history} />}
+      {d.w_disclosed_differs && (
+        <div className="text-xs text-neg">The file states {pp(d.w_disclosed, 3, false)}% for this holding, but its value ÷ AUM is{" "}
+          {pp(d.w, 3, false)}%. We show value ÷ AUM; the month loaded with this flagged.</div>
+      )}
       {d.notes && <div className="text-xs text-neg">{d.notes}</div>}
       <div className="text-xs text-muted border-t border-line pt-1.5 space-y-0.5">
         {d.source && <div>Source: {d.source.pf} file, sheet “{d.source.sheet}”, row {d.source.row} (as on {d.source.as_of}) ·{" "}

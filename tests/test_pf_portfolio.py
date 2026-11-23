@@ -60,12 +60,30 @@ def test_aditya_birla_oct_2026_layout_quirks():
     assert sum(p.market_value for p in ps.positions) == ps.grand_total.market_value == Decimal("31562360576.38")
 
 
-def test_gate_quarantines_aditya_birla_oct_and_points_at_the_treps_cell():
+def test_gate_loads_aditya_birla_oct_with_flag_naming_the_treps_cell():
+    # operator decision 24 Nov 2026: a gap explained by <= 3 bad weight cells loads, flagged
     ps = sheet("aditya_birla", "2026-10")
     g = gates.check(ps, {p.row: (i + 1, True) for i, p in enumerate(ps.positions)})
-    assert not g.passed and any("weights sum to 99.0498%" in f for f in g.failures)
+    assert g.passed and g.failures == []
+    assert len(g.flags) == 1 and "99.0498%" in g.flags[0] and "rows 91" in g.flags[0]
     assert [d["row"] for d in g.diagnosis] == [91]
     assert g.diagnosis[0]["value_over_aum_pct"] == "0.9502"
+    assert ps.positions[[p.row for p in ps.positions].index(91)].weight == Decimal("0.0")  # stored as disclosed
+
+
+def test_gate_still_quarantines_when_too_many_cells_disagree():
+    ps = sheet("aditya_birla", "2026-10")
+    for p in ps.positions[:4]:
+        p.weight = Decimal("0")  # four wrong cells: more than 3 cannot be explained away
+    g = gates.check(ps, {p.row: (i + 1, True) for i, p in enumerate(ps.positions)})
+    assert not g.passed and "more than 3" in g.failures[0]
+
+
+def test_gate_still_quarantines_when_rows_are_missing():
+    ps = sheet("aditya_birla", "2026-08")
+    ps.positions = ps.positions[5:]  # dropped rows: value no longer matches AUM
+    g = gates.check(ps, {p.row: (i + 1, True) for i, p in enumerate(ps.positions)})
+    assert not g.passed
 
 
 def test_gate_passes_clean_month():
@@ -122,11 +140,28 @@ def test_loader_stores_holdings_and_is_idempotent(db):
     assert tuple(icici) == (3868599000, 540830140200, 10)
 
 
-def test_loader_quarantines_bad_month_and_keeps_no_holdings(db):
+def test_loader_loads_flagged_month_and_records_the_flag(db):
     s = LoadSummary()
     load_file(db, "aditya_birla", _store(db, "aditya_birla", "2026-10"), FAM, s)
-    assert s.loaded == [] and len(s.quarantined) == 1
+    assert s.loaded == ["aditya_birla SCHEME E - TIER I 2026-10 (flagged)"] and s.quarantined == []
+    with db.engine.connect() as c:
+        status, reason = c.execute(sa.text("select status, reason from portfolio_file")).one()
+        assert status == "loaded" and reason.startswith("loaded with flag:")
+        assert c.execute(sa.text("select pct_aum_e6 from holding where source_row = 91")).scalar() == 0
+
+
+def test_loader_rechecks_a_previously_quarantined_file(db, monkeypatch):
+    monkeypatch.setattr(gates, "MAX_EXPLAINED_ROWS", 0)  # behave like the old strict rule
+    s = LoadSummary()
+    stored = _store(db, "aditya_birla", "2026-10")
+    load_file(db, "aditya_birla", stored, FAM, s)
+    assert len(s.quarantined) == 1
     with db.engine.connect() as c:
         assert c.execute(sa.text("select count(*) from holding")).scalar() == 0
-        assert c.execute(sa.text("select status from portfolio_file")).scalar() == "quarantined"
-        assert c.execute(sa.text("select count(*) from quarantine")).scalar() == 1
+    monkeypatch.setattr(gates, "MAX_EXPLAINED_ROWS", 3)
+    load_file(db, "aditya_birla", stored, FAM, s)
+    assert s.loaded == ["aditya_birla SCHEME E - TIER I 2026-10 (flagged)"]
+    with db.engine.connect() as c:
+        assert c.execute(sa.text("select count(*), max(status) from portfolio_file")).one() == (1, "loaded")
+        assert c.execute(sa.text("select count(*) from quarantine where resolved_at is null")).scalar() == 0
+        assert c.execute(sa.text("select count(*) from holding")).scalar() == 84

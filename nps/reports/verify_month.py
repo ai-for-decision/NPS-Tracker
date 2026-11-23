@@ -139,6 +139,10 @@ def build(db: DB, month: date) -> Path:
         diag = "".join(f"<li>row {d['row']} {esc(d['name'])}: disclosed {d['disclosed_pct']}% vs value/AUM {d['value_over_aum_pct']}%</li>"
                        for d in chk.get("weight_diagnosis", []))
         qrows.append(f"<li><b>{esc(f.pf)} {esc(f.scheme_key or '')}</b>: {esc(f.reason or '')}{f'<ul>{diag}</ul>' if diag else ''}</li>")
+    flagged = "".join(f"<li><b>{esc(f.pf)} {esc(f.scheme_key or '')}</b>: {esc(f.reason.removeprefix('loaded with flag: '))}<ul>"
+                      + "".join(f"<li>row {d['row']} {esc(d['name'])}: disclosed {d['disclosed_pct']}% vs value/AUM {d['value_over_aum_pct']}%</li>"
+                                for d in json.loads(f.checks_json or "{}").get("weight_diagnosis", [])) + "</ul></li>"
+                      for f in files if f.status == "loaded" and (f.reason or "").startswith("loaded with flag"))
     est = [r for r in rows if r.estimated]
     estl = "".join(f"<li>{esc(r.scheme_key)} · {esc(r.name)} · {r.status}: {esc(r.notes or '')}</li>" for r in est)
     uncl = "".join(f"<li>{esc(u.source)}: {esc(u.raw_name)} {esc(u.raw_isin)}</li>" for u in unclassified)
@@ -182,6 +186,7 @@ h2{{margin-top:28px}}
 
 <h2>5. Quarantined, unmapped and estimated</h2>
 <ul>{''.join(qrows) or '<li>No quarantined files for this month.</li>'}</ul>
+<p><b>Loaded with a flag</b> (operator rule of 24 Nov 2026: a weight gap explained by at most 3 cells that disagree with value ÷ AUM):</p><ul>{flagged or '<li>None.</li>'}</ul>
 <p><b>Estimated values this month:</b></p><ul>{estl or '<li>None.</li>'}</ul>
 <p><b>Unclassified instruments (all months):</b></p><ul>{uncl or '<li>None.</li>'}</ul>
 

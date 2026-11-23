@@ -61,10 +61,15 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
     month = ps.as_of.replace(day=1)
     label = f"{pf} {family} {month:%Y-%m}"
     with db.engine.begin() as c:
-        if c.execute(sa.select(t.portfolio_file.c.id).where(
-                t.portfolio_file.c.raw_file_id == stored.raw_file_id, t.portfolio_file.c.sheet == ps.sheet)).first():
+        prior = c.execute(sa.select(t.portfolio_file.c.id, t.portfolio_file.c.status).where(
+            t.portfolio_file.c.raw_file_id == stored.raw_file_id, t.portfolio_file.c.sheet == ps.sheet)).first()
+        if prior is not None and prior.status != "quarantined":
             summary.skipped.append(f"{label} (already processed)")
             return
+        if prior is not None:
+            # re-check a quarantined file (rules may have changed); its old reason stays in the quarantine log, resolved
+            c.execute(t.quarantine.update().where(t.quarantine.c.raw_file_id == stored.raw_file_id,
+                                                  t.quarantine.c.resolved_at.is_(None)).values(resolved_at=sa.func.current_timestamp()))
         inst = map_positions(c, t, pf, ps.positions)
         g = gates.check(ps, inst)
         existing = c.execute(sa.select(t.scheme_month).where(
@@ -76,12 +81,17 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
         status = "loaded" if not failures else "quarantined"
         checks = g.as_dict()
         checks["failures"] = failures
-        pf_id = c.execute(t.portfolio_file.insert().values(
+        vals = dict(
             raw_file_id=stored.raw_file_id, pf=pf, scheme_key=scheme_key, sheet=ps.sheet, month=month, as_of=ps.as_of,
             parser=pf_portfolio.PARSER_VERSION, status=status, aum_paise=_paise(g.aum), rows=len(ps.positions),
             sum_weight_e6=_w_e6(g.sum_weight), sum_value_paise=_paise(g.sum_value),
             mapped_value_e6=int(g.mapped_share * 100 * 1_000_000), checks_json=json.dumps(checks),
-            reason="; ".join(failures) or None)).inserted_primary_key[0]
+            reason="; ".join(failures) or ("loaded with flag: " + "; ".join(g.flags) if g.flags else None))
+        if prior is not None:
+            c.execute(t.portfolio_file.update().where(t.portfolio_file.c.id == prior.id).values(**vals))
+            pf_id = prior.id
+        else:
+            pf_id = c.execute(t.portfolio_file.insert().values(**vals)).inserted_primary_key[0]
         if status == "quarantined":
             summary.quarantined.append(f"{label}: {'; '.join(failures)}")
         else:
@@ -92,7 +102,7 @@ def load_file(db: DB, pf: str, stored: raw_store.Stored, family: str, summary: L
                 quantity_e3=_e3(p.quantity), market_value_paise=_paise(p.market_value), pct_aum_e6=_w_e6(p.weight),
                 source_file_id=pf_id, source_row=p.row, raw_name=p.raw_name[:300], section=(p.section or None) and p.section[:120],
             ) for p in ps.positions])
-            summary.loaded.append(label)
+            summary.loaded.append(label + (" (flagged)" if g.flags else ""))
     if status == "quarantined":
         raw_store.quarantine(db, f"pf_{pf}", stored.raw_file_id, f"{label}: {'; '.join(failures)}"[:2000])
 

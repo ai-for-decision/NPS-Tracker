@@ -43,14 +43,18 @@ def router(db_dep) -> APIRouter:
                                       t.scheme_month.c.aum_paise).order_by(t.scheme_month.c.month)).all()
             q = c.execute(sa.select(t.portfolio_file.c.scheme_key, t.portfolio_file.c.month, t.portfolio_file.c.reason)
                           .where(t.portfolio_file.c.status == "quarantined")).all()
+            fl = c.execute(sa.select(t.portfolio_file.c.scheme_key, t.portfolio_file.c.month, t.portfolio_file.c.reason)
+                           .where(t.portfolio_file.c.status == "loaded", t.portfolio_file.c.reason.like("loaded with flag%"))).all()
             meta = {row.scheme_key: row for row in c.execute(
                 sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
                 .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
-        out = defaultdict(lambda: {"months": [], "quarantined": []})
+        out = defaultdict(lambda: {"months": [], "quarantined": [], "flagged": []})
         for s in sms:
             out[s.scheme_key]["months"].append({"month": _d(s.month), "as_of": _d(s.as_of), "aum": _rs(s.aum_paise)})
         for x in q:
             out[x.scheme_key]["quarantined"].append({"month": _d(x.month), "reason": x.reason})
+        for x in fl:
+            out[x.scheme_key]["flagged"].append({"month": _d(x.month), "reason": x.reason.removeprefix("loaded with flag: ")})
         res = []
         for sk, v in out.items():
             m = meta.get(sk)
@@ -135,6 +139,8 @@ def router(db_dep) -> APIRouter:
             if x is None:
                 raise HTTPException(404)
             inst = c.execute(sa.select(t.instrument).where(t.instrument.c.instrument_id == instrument)).one()
+            disclosed = c.execute(sa.select(t.holding.c.pct_aum_e6).where(
+                t.holding.c.scheme_key == scheme, t.holding.c.month == month, t.holding.c.instrument_id == instrument)).scalar()
             hist = c.execute(sa.select(m.c.month, m.c.q_e3, m.c.w_e6).where(
                 m.c.scheme_key == scheme, m.c.instrument_id == instrument, m.c.month <= month).order_by(m.c.month)).all()
 
@@ -160,6 +166,8 @@ def router(db_dep) -> APIRouter:
             "dq": None if x.dq_e3 is None else x.dq_e3 / 1000, "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000,
             "v": _rs(x.v_paise), "v_prev": _rs(x.v_prev_paise),
             "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "passive_w": _pct(x.passive_w_e6),
+            "w_disclosed": _pct(disclosed),
+            "w_disclosed_differs": disclosed is not None and x.w_e6 is not None and abs(disclosed - x.w_e6) > 10_000,
             "active_dw": _pct(x.active_dw_e6), "drift_dw": None if x.passive_w_e6 is None or x.w_prev_e6 is None else _pct(x.passive_w_e6 - x.w_prev_e6),
             "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise),
             "r_i": _pct(x.r_i_e6), "r_p": _pct(x.r_p_e6), "rank": x.rank_in_scheme, "holders": x.holders,

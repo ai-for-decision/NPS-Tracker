@@ -25,7 +25,10 @@ interface TData {
   rows: TRow[]; group_totals: Record<string, Record<string, { w: number; v: number }>>;
   grand: Record<string, { w: number; aum: number; as_of: string }>;
 }
-interface SchemeInfo { scheme_key: string; pf: string; family: string; months: { month: string; as_of: string }[]; quarantined: { month: string; reason: string }[] }
+interface SchemeInfo {
+  scheme_key: string; pf: string; family: string; months: { month: string; as_of: string }[];
+  quarantined: { month: string; reason: string }[]; flagged: { month: string; reason: string }[];
+}
 
 const SORTS: Record<string, { label: string; key: (r: TRow) => number }> = {
   flow: { label: "|Flow ₹| (money traded)", key: (r) => Math.abs(r.change?.flow ?? 0) },
@@ -155,6 +158,13 @@ export default function Tracker() {
         <div className="px-4 py-2 text-sm bg-[var(--row-hover)] border-b border-line">
           <b className="text-neg">Not loaded (quarantined):</b>{" "}
           {info.quarantined.map((q) => <span key={q.month} className="mr-3">{monthLabel(q.month)}: {q.reason}</span>)}
+        </div>
+      )}
+
+      {info && info.flagged.length > 0 && (
+        <div className="px-4 py-2 text-sm border-b border-line">
+          <b className="text-neg">Loaded with a flag:</b>{" "}
+          {info.flagged.map((q) => <span key={q.month} className="mr-3">{monthLabel(q.month)}: {q.reason}</span>)}
         </div>
       )}
 

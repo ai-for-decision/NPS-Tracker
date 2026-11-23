@@ -8,6 +8,9 @@ with the reasons. Totals are never adjusted to make a gate pass.
 - no_duplicates: an instrument appears at most once per sheet
 For a failing weight_sum, `diagnosis` lists rows whose disclosed weight disagrees with value / AUM
 by more than 0.01 percentage points, so the operator can see exactly which cells are off.
+Explained gaps (operator decision, 24 Nov 2026): if at most 3 such rows exist and replacing just
+their disclosed weights with value / AUM brings the sum within 100% +/- 0.5%, the sheet passes with
+a flag naming those rows. Stored disclosed weights are never changed.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ WEIGHT_TOL = Decimal("0.005")
 VALUE_TOL = Decimal("0.01")
 MAPPED_MIN = Decimal("0.98")
 ROW_WEIGHT_TOL = Decimal("0.0001")
+MAX_EXPLAINED_ROWS = 3
 
 
 @dataclass
@@ -33,12 +37,13 @@ class GateResult:
     mapped_share: Decimal
     failures: list[str] = field(default_factory=list)
     diagnosis: list[dict] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)  # passed, but the operator should see this
 
     def as_dict(self) -> dict:
         return {"passed": self.passed, "sum_weight_pct": str((self.sum_weight * 100).quantize(Decimal("0.0001"))),
                 "sum_value_vs_aum_pct": str((self.sum_value / self.aum * 100).quantize(Decimal("0.0001"))) if self.aum else None,
                 "mapped_pct": str((self.mapped_share * 100).quantize(Decimal("0.01"))),
-                "failures": self.failures, "weight_diagnosis": self.diagnosis}
+                "failures": self.failures, "flags": self.flags, "weight_diagnosis": self.diagnosis}
 
 
 def check(ps: ParsedSheet, instrument_by_row: dict[int, tuple[int, bool]]) -> GateResult:
@@ -49,14 +54,26 @@ def check(ps: ParsedSheet, instrument_by_row: dict[int, tuple[int, bool]]) -> Ga
     mapped_abs = sum(abs(p.market_value) for p in ps.positions if instrument_by_row.get(p.row, (None, False))[1])
     res = GateResult(True, sw, sv, aum, mapped_abs / total_abs)
     if abs(sw - 1) > WEIGHT_TOL:
-        res.failures.append(f"weights sum to {sw * 100:.4f}% (allowed 100% ± 0.5%)")
+        bad = []
         if aum:
             for p in ps.positions:
                 implied = p.market_value / aum
                 if p.weight is None or abs(p.weight - implied) > ROW_WEIGHT_TOL:
+                    bad.append(p)
                     res.diagnosis.append({"row": p.row, "name": p.raw_name,
                                           "disclosed_pct": None if p.weight is None else str((p.weight * 100).quantize(Decimal("0.0001"))),
                                           "value_over_aum_pct": str((implied * 100).quantize(Decimal("0.0001")))})
+        # Operator decision 24 Nov 2026: a gap fully explained by at most MAX_EXPLAINED_ROWS rows whose
+        # disclosed weight disagrees with value / AUM may load, with those rows flagged.
+        explained = sw - sum((p.weight or Decimal(0)) for p in bad) + sum(p.market_value / aum for p in bad) if aum else None
+        if bad and len(bad) <= MAX_EXPLAINED_ROWS and explained is not None and abs(explained - 1) <= WEIGHT_TOL:
+            res.flags.append(f"disclosed weights sum to {sw * 100:.4f}%; the gap is explained by {len(bad)} row(s) whose "
+                             f"disclosed weight disagrees with value ÷ AUM (rows {', '.join(str(p.row) for p in bad)}); "
+                             f"using value ÷ AUM for those rows gives {explained * 100:.4f}%")
+        else:
+            res.failures.append(f"weights sum to {sw * 100:.4f}% (allowed 100% ± 0.5%)"
+                                + (f"; {len(bad)} rows disagree with value ÷ AUM (more than {MAX_EXPLAINED_ROWS} cannot be explained away)"
+                                   if len(bad) > MAX_EXPLAINED_ROWS else ""))
     if not aum or abs(sv - aum) > VALUE_TOL * abs(aum):
         res.failures.append(f"positions total ₹{sv:,.2f} vs AUM ₹{aum:,.2f} (allowed ±1%)")
     if res.mapped_share < MAPPED_MIN:
