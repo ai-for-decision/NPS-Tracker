@@ -9,8 +9,10 @@ Definitions (M1):
   months/years by calendar, day clipped to month end; YTD = 31 Dec of the previous year;
   SI = first NAV). If that date has no NAV, use the latest NAV before it, at most 10 days earlier.
   If the series doesn't reach that far back, the return is not available (never estimated).
-- Return: absolute % for periods up to 1 year; CAGR for longer periods, (end/start)^(1/years) − 1.
-  SI: absolute if under 365 days, else CAGR with years = days / 365.
+- Return: absolute % for periods up to 1 year; CAGR for longer periods using actual days,
+  (end/start)^(365/days) − 1, where days = end date − start date. This is NPS Trust's convention
+  (checked 24 Nov 2026: SBI E Tier I GS 3Y = 9.69% as on 20 Nov 2026; 1/years would give 9.70%).
+  SI: absolute if under 365 days, else the same days-based CAGR.
 - Rank: within category (NPS Trust's label, e.g. 'SCHEME E - TIER I POP'), highest return = 1,
   ties share a rank; only variants whose end date equals the as-of date are ranked.
 - Stored as integer % × 10,000 (exact to 4 decimal places of a percent).
@@ -69,14 +71,10 @@ def compute_return(start_e6: int, end_e6: int, period: str, start: date, end: da
     with localcontext() as ctx:
         ctx.prec = 34
         ratio = Decimal(end_e6) / Decimal(start_e6)
-        if period == "SI":
-            days = (end - start).days
-            if days < 365:
-                pct, method = (ratio - 1) * 100, "abs"
-            else:
-                pct, method = (ratio ** (Decimal(365) / Decimal(days)) - 1) * 100, "cagr"
-        elif period.endswith("Y") and int(period[:-1]) > 1:
-            pct, method = (ratio ** (Decimal(1) / Decimal(int(period[:-1]))) - 1) * 100, "cagr"
+        days = (end - start).days
+        annualise = (period == "SI" and days >= 365) or (period.endswith("Y") and period != "1Y" and period[:-1].isdigit())
+        if annualise:
+            pct, method = (ratio ** (Decimal(365) / Decimal(days)) - 1) * 100, "cagr"
         else:
             pct, method = (ratio - 1) * 100, "abs"
         return int((pct * 10000).quantize(Decimal(1), rounding=ROUND_HALF_UP)), method

@@ -17,11 +17,15 @@ def test_add_months_clips_to_month_end():
 
 
 def test_absolute_and_cagr():
-    # 10 -> 12.1 over 2 years = exactly 10% CAGR; 10 -> 11 = 10% absolute
-    assert R.compute_return(10_000_000, 12_100_000, "3Y", date(2023, 1, 1), date(2026, 1, 1))[1] == "cagr"
     assert R.compute_return(10_000_000, 11_000_000, "1Y", date(2025, 1, 1), date(2026, 1, 1)) == (100000, "abs")
-    r, m = R.compute_return(10_000_000, 13_310_000, "3Y", date(2023, 1, 1), date(2026, 1, 1))
-    assert (r, m) == (100000, "cagr")
+    # 3 years without a leap day = 1095 days: 1.331^(365/1095) - 1 = exactly 10%
+    assert R.compute_return(10_000_000, 13_310_000, "3Y", date(2021, 6, 1), date(2024, 5, 31)) == (100000, "cagr")
+
+
+def test_cagr_uses_actual_days_like_nps_trust():
+    # NPS Trust, SBI E Tier I GS, 3Y as on 20 Nov 2026 = 9.69% (start 44.7959 on 20 Nov 2023, end 59.1317)
+    r, m = R.compute_return(44_795_900, 59_131_700, "3Y", date(2023, 11, 20), date(2026, 11, 20))
+    assert m == "cagr" and round(r / 10_000, 2) == 9.69
 
 
 def test_si_uses_days():

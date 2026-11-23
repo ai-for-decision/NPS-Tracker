@@ -1,0 +1,37 @@
+# NPS Trust (npstrust.org.in): NAV and published returns. Found 24 Nov 2026.
+source: npst
+entry_page: https://npstrust.org.in/weekly-snapshot-nps-schemes   # "Returns under NPS"
+needs_js: false            # plain GETs; parameter names come from the site's themes/nps/js/general.js
+robots: no robots.txt rules blocking these paths
+politeness: 1 request / 2 s
+
+nav_daily:
+  discover: a[href$="/nav-report-excel"] on the entry page
+  format: tab-separated text, served as application/vnd.ms-excel (.xls name)
+  header: [ID, DATE OF NAV, PFM NAME, SCHEME ID, SCHEME NAME, NAV VALUE]
+  content: latest NAV date only, all variants (263 rows on 2026-11-20, 10 PFs; Max Life absent)
+
+nav_history:
+  discover: a[href$="/scheme-wise-nav-report-excel"] on the entry page
+  params: {navcatdataxls: PFM id, navyearselxls: "all" | "12" | "YYYY-MM-DD@YYYY-MM-DD", navsubdataxls: scheme code}
+  header: [ID, DATE OF NAV, PFM ID, PFM NAME, SCHEME ID, SCHEME NAME, NAV VALUE]
+  history_from: 2009-05-05 (SBI E Tier I)
+  quirks:
+    - Since 1 Apr 2026 each Tier I/II scheme has POP, GS and/or DIRECT codes. The history for a new
+      code (e.g. SM001025 DIRECT) is joined: the old code's rows (SM001003) up to 31 Mar 2026, then
+      the new code. The new code starts at the old code's NAV (51.6234 on both sides).
+    - Asking for the POP code (SM001003) returns the DIRECT code's rows after 31 Mar 2026; the POP
+      code's own NAVs for 1 Apr - 19 Nov 2026 are not downloadable here. From now on the daily file
+      collects them. Gap is reported, never filled.
+
+variant_labels:
+  url: autogetdata?catdata=<PFM>&navsector=<government-sector|non-government-sector>
+  returns: '{"SM001003":"SCHEME E - TIER I POP", ...}&&<selected>'
+
+published_returns:   # used by `nps verify` (M1 gate)
+  url: weekly-graphs-details?graphchan=<category id>&wyear=<1|3|5|7|10|inception|custom>
+  custom: '&schemefrom=dd/mm/yyyy&schemeto=dd/mm/yyyy'
+  categories: options of select#edit-category-wrapper-scheme-category-data per scheme_sector_data
+  returns: '[{"name":"SBI","y":1.01}, ..., {"name":"Benchmark","y":0.67}]###'
+  as_on: page text "*Returns as on 20th November, 2026."
+  convention: <=1Y absolute; >1Y CAGR on actual days (365/days)

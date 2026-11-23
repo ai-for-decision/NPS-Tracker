@@ -27,3 +27,30 @@
 - **Choice:** doctor marks 403s and bot-protection redirects (e.g. Radware on Kotak) as failures. No browser-UA spoofing, no challenge solving.
 - **Why:** CLAUDE.md rule 7.
 - **Open:** how to get HDFC, Kotak and NSE data; see the M0 gate report.
+
+## 2026-11-24: NAV series for new share classes follow NPS Trust's joined history
+- **Choice:** a GS/DIRECT code's series = its own NAVs from its first date, preceded by the old code's NAVs (`variant_link`, detected from NPS Trust's own history file, not hardcoded). Returns that start before the link are marked † in the UI.
+- **Why:** this is exactly what NPS Trust publishes and computes its returns from, and the new codes start at the old code's NAV.
+- **Alternative:** show no 1Y+ returns for codes launched 1 Apr 2026 (honest but useless for 8 months).
+
+## 2026-11-24: POP codes' Apr–Nov 2026 gap is left empty
+- NPS Trust's history download doesn't return POP codes after 31 Mar 2026. We don't fill it. 1W–6M returns for POP codes show "—" until the daily file has collected enough days; 1Y+ work because both end points exist.
+- **Open:** PF websites may publish POP NAV history (check in M2), or npsnav.in (non-commercial terms) as a cross-check only.
+
+## 2026-11-24: Return convention = NPS Trust's
+- ≤1Y absolute; >1Y CAGR on actual days: (end/start)^(365/days) − 1. Verified against NPS Trust's published 3Y figure (9.69% vs 9.70% with 1/years).
+- Start NAV: on the target date or the last NAV before it, at most 10 days back; otherwise "not enough history".
+
+## 2026-11-24: Money and NAV stored as integers
+- NAV as `nav_e6` (× 1,000,000), returns as `ret_e4` (% × 10,000). Exact in SQLite and Postgres; no floats stored.
+
+## 2026-11-24: Web is a static Next.js export served by FastAPI on one port
+- **Choice:** `nps serve` serves API and web together on 127.0.0.1:8000 (dev mode still uses :3000 with a proxy).
+- **Why:** one process, works offline, nothing to keep running for the web app.
+- **Alternative:** a Next.js server on :3000 alongside the API (two processes).
+
+## 2026-11-24: shadcn/ui and row virtualisation deferred
+- 263 rows render well under the 100 ms filter budget without virtualisation; plain Tailwind is enough for one page. Revisit when the tracker page (M3) needs dialogs/popovers.
+
+## 2026-11-24: Schema lives only in migrations
+- `nps/db.py` reflects tables from the database; there is no second hand-written copy to drift.

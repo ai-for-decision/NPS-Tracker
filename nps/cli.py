@@ -122,9 +122,24 @@ def run_backfill(
 
 
 @app.command()
-def verify(month: str = typer.Option(..., help="YYYY-MM")) -> None:
-    """Build reports/verify_<month>.html."""
-    _not_yet("`nps verify`", "M3")
+def verify(
+    month: str = typer.Option(None, help="YYYY-MM holdings month (M3). Omit to check NAV returns against NPS Trust."),
+) -> None:
+    """Build a verification report for the operator."""
+    if month:
+        _not_yet("`nps verify --month` (holdings)", "M3")
+
+    from nps.http import PoliteClient
+    from nps.reports import returns_check
+
+    def job(db):
+        with PoliteClient() as client, console.status("starting...") as st:
+            path, counts = returns_check.build(db, client, progress=lambda i, n, s: st.update(f"NPS Trust returns {i}/{n}: {s}"))
+        console.print(f"Report: {path}")
+        return {**counts, "report": str(path),
+                **({"errors": [f"{counts['mismatch']} mismatches"]} if counts["mismatch"] else {})}
+
+    _run_job("verify_returns", job)
 
 
 def _web_needs_build() -> bool:

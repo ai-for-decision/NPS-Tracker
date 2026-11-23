@@ -35,8 +35,8 @@ def test_screener_returns_numbers_from_mart(client):
     # 1Y: 58.9768 / 58.5391 - 1 = 0.7477% (absolute)
     assert pop["returns"]["1Y"]["ret"] == pytest.approx(0.7477, abs=1e-4)
     assert pop["returns"]["1Y"]["start_date"] == "2025-11-20"
-    # 3Y CAGR: (58.9768 / 44.7959)^(1/3) - 1
-    assert pop["returns"]["3Y"]["ret"] == pytest.approx(((58.9768 / 44.7959) ** (1 / 3) - 1) * 100, abs=1e-4)
+    # 3Y CAGR on actual days: (58.9768 / 44.7959)^(365/1096) - 1
+    assert pop["returns"]["3Y"]["ret"] == pytest.approx(((58.9768 / 44.7959) ** (365 / 1096) - 1) * 100, abs=1e-4)
     # POP code has no history from April to 19 Nov 2026 -> 1M not available, not estimated
     assert pop["returns"]["1M"]["ret"] is None
     direct = rows["SM001025"]
