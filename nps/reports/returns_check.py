@@ -17,6 +17,7 @@ from pathlib import Path
 import sqlalchemy as sa
 
 from nps import config, raw_store
+from nps.compute.returns import display_pct
 from nps.db import DB
 from nps.http import PoliteClient
 
@@ -38,8 +39,8 @@ class Cmp:
     url: str
 
 
-def _round2(e4: int) -> Decimal:
-    return (Decimal(e4) / Decimal(10_000)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+def _round2(e6: int) -> Decimal:
+    return Decimal(display_pct(e6))  # same rounding the app shows
 
 
 def build(db: DB, client: PoliteClient, progress=None) -> tuple[Path, dict]:
@@ -83,7 +84,7 @@ def build(db: DB, client: PoliteClient, progress=None) -> tuple[Path, dict]:
             v = match[0]
             seen_codes.add(v.code)
             r = rets.get((v.code, period))
-            ours = None if r is None or r.ret_e4 is None else _round2(r.ret_e4)
+            ours = None if r is None or r.ret_e6 is None else _round2(r.ret_e6)
             if ours is None:
                 status = "ours_missing"
             else:
@@ -92,8 +93,8 @@ def build(db: DB, client: PoliteClient, progress=None) -> tuple[Path, dict]:
                                None if r is None else r.start_date, bool(r and r.uses_link), status, url))
         for v in cands:
             r = rets.get((v.code, period))
-            if v.code not in seen_codes and r is not None and r.ret_e4 is not None:
-                results.append(Cmp(label, period, v.short_name or v.name, None, v.code, _round2(r.ret_e4),
+            if v.code not in seen_codes and r is not None and r.ret_e6 is not None:
+                results.append(Cmp(label, period, v.short_name or v.name, None, v.code, _round2(r.ret_e6),
                                    r.start_date, bool(r.uses_link), "theirs_missing", url))
 
     counts = {s: sum(x.status == s for x in results) for s in ("match", "mismatch", "ours_missing", "theirs_missing")}

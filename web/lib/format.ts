@@ -3,6 +3,12 @@ export function pct(v: number | null | undefined, dp = 2): string {
   return `${v > 0 ? "+" : ""}${v.toFixed(dp)}%`;
 }
 
+/** Show a server-rounded return string, e.g. "7.25" -> "+7.25%". Never re-rounds. */
+export function pctText(s: string | null | undefined): string {
+  if (s === null || s === undefined) return "—";
+  return `${s.startsWith("-") || Number(s) === 0 ? "" : "+"}${s}%`;
+}
+
 export function nav(v: number): string {
   return v.toLocaleString("en-IN", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 }

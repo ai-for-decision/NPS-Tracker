@@ -2,7 +2,8 @@ export const PERIODS = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "3Y", "5Y", "
 export type Period = (typeof PERIODS)[number];
 
 export interface Ret {
-  ret: number | null;
+  ret: number | null; // for sorting only
+  ret_2dp: string | null; // what is shown: rounded once, on the server
   rank: number | null;
   rank_of: number | null;
   rank_change: number | null;

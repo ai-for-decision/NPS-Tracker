@@ -16,7 +16,8 @@ Definitions (M1):
   SI: absolute if under 365 days, else the same days-based CAGR.
 - Rank: within category (NPS Trust's label, e.g. 'SCHEME E - TIER I POP'), highest return = 1,
   ties share a rank; only variants whose end date equals the as-of date are ranked.
-- Stored as integer % × 10,000 (exact to 4 decimal places of a percent).
+- Stored as integer % × 1,000,000. Shown rounded half-up to 2 decimals by display_pct(), the only
+  rounding step (rounding a 4-dp value again caused 7.25496% to show as 7.26).
 """
 
 from __future__ import annotations
@@ -79,12 +80,19 @@ def compute_return(start_e6: int, end_e6: int, period: str, start: date, end: da
             pct, method = (ratio ** (Decimal(365) / Decimal(days)) - 1) * 100, "cagr"
         else:
             pct, method = (ratio - 1) * 100, "abs"
-        return int((pct * 10000).quantize(Decimal(1), rounding=ROUND_HALF_UP)), method
+        return int((pct * 1_000_000).quantize(Decimal(1), rounding=ROUND_HALF_UP)), method
+
+
+def display_pct(ret_e6: int | None) -> str | None:
+    """The one display rounding for returns: half-up to 2 decimals, e.g. 7254964 -> '7.25'."""
+    if ret_e6 is None:
+        return None
+    return str((Decimal(ret_e6) / Decimal(1_000_000)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
 
 
 def period_row(s: Series, period: str, end: date, end_e6: int) -> dict:
     row = dict(period=period, end_date=end, end_nav_e6=end_e6, start_date=None, start_nav_e6=None,
-               ret_e4=None, method=None, uses_link=False, note=None)
+               ret_e6=None, method=None, uses_link=False, note=None)
     i_end = bisect.bisect_right(s.dates, end) - 1
     if period == "1D":
         start = (s.dates[i_end - 1], s.navs[i_end - 1]) if i_end >= 1 else None
@@ -106,7 +114,7 @@ def period_row(s: Series, period: str, end: date, end_e6: int) -> dict:
         row["note"] = "not enough history"
         return row
     row["start_date"], row["start_nav_e6"] = start
-    row["ret_e4"], row["method"] = compute_return(start[1], end_e6, period, start[0], end)
+    row["ret_e6"], row["method"] = compute_return(start[1], end_e6, period, start[0], end)
     row["uses_link"] = bool(s.link_date and start[0] < s.link_date)
     return row
 
@@ -153,14 +161,14 @@ def compute_as_of(series: dict[str, Series], cats: dict[str, str], as_of: date) 
     # ranks
     groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in rows:
-        if r["ret_e4"] is not None and r["end_date"] == as_of and r["category"]:
+        if r["ret_e6"] is not None and r["end_date"] == as_of and r["category"]:
             groups[(r["category"], r["period"])].append(r)
     for members in groups.values():
-        members.sort(key=lambda r: -r["ret_e4"])
+        members.sort(key=lambda r: -r["ret_e6"])
         prev, rank = None, 0
         for i, r in enumerate(members, 1):
-            if r["ret_e4"] != prev:
-                rank, prev = i, r["ret_e4"]
+            if r["ret_e6"] != prev:
+                rank, prev = i, r["ret_e6"]
             r["rank"], r["rank_of"] = rank, len(members)
     return rows
 

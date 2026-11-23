@@ -11,7 +11,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { Meta, PERIODS, Period, Row, ScreenerData } from "@/lib/types";
-import { ASSET_LABEL, SECTOR_LABEL, fmtDate, nav, pct } from "@/lib/format";
+import { ASSET_LABEL, SECTOR_LABEL, fmtDate, nav, pctText } from "@/lib/format";
 import { Sparkline } from "./Sparkline";
 
 type Dim = "pf" | "fam" | "ac" | "tier" | "plan" | "sec";
@@ -133,7 +133,7 @@ export default function Screener() {
           (x.uses_link ? ` · uses ${r.link?.predecessor} history before ${fmtDate(r.link?.date)}` : "");
         return (
           <div className={`text-right num ${x.ret > 0 ? "text-pos" : x.ret < 0 ? "text-neg" : ""}`} title={tip}>
-            {pct(x.ret)}{x.uses_link && <sup className="text-muted">†</sup>}
+            {pctText(x.ret_2dp)}{x.uses_link && <sup className="text-muted">†</sup>}
           </div>
         );
       },

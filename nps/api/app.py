@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from nps import config
-from nps.compute.returns import PERIODS
+from nps.compute.returns import PERIODS, display_pct
 from nps.db import DB, get_db
 
 WEB_OUT = config.ROOT / "web" / "out"
@@ -105,7 +105,8 @@ def create_app(db_factory=db_dep) -> FastAPI:
                     continue
                 b = before.get(v.code, {}).get(p)
                 returns[p] = {
-                    "ret": None if r.ret_e4 is None else r.ret_e4 / 10_000,
+                    "ret": None if r.ret_e6 is None else r.ret_e6 / 1_000_000,
+                    "ret_2dp": display_pct(r.ret_e6),
                     "rank": r.rank, "rank_of": r.rank_of,
                     "rank_change": (b.rank - r.rank) if (b is not None and b.rank and r.rank) else None,
                     "start_date": _d(r.start_date), "method": r.method, "uses_link": bool(r.uses_link), "note": r.note,
