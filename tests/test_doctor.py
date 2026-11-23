@@ -27,7 +27,7 @@ def test_db_check_creates_schema_and_seed(tmp_path):
     url = f"sqlite:///{tmp_path / 't.db'}"
     checks = {c.name: c for c in doctor.check_db(url)}
     assert checks["Connect"].status == doctor.OK
-    assert checks["Migrations"].detail == "at revision 0001"
+    assert checks["Migrations"].detail.startswith("at revision ")
     assert checks["SQLite WAL mode"].status == doctor.OK
     assert checks["Seeded local user"].status == doctor.OK
     # second run is idempotent

@@ -89,24 +89,13 @@ def check_folders() -> list[Check]:
     return out
 
 
-def upgrade_db(url: str | None = None) -> None:
-    from alembic import command
-    from alembic.config import Config
-
-    cfg = Config(str(config.ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(config.MIGRATIONS_DIR))
-    if url:
-        cfg.set_main_option("sqlalchemy.url", url)
-    command.upgrade(cfg, "head")
-
-
 def check_db(url: str | None = None) -> list[Check]:
-    from nps.db import make_engine
+    from nps.db import make_engine, upgrade
 
     url = url or config.DATABASE_URL
     out = []
     try:
-        upgrade_db(url)
+        upgrade(url)
         engine = make_engine(url)
         with engine.connect() as conn:
             rev = conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar()

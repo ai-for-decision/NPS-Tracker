@@ -1,8 +1,8 @@
 from alembic import context
 
-from nps.db import make_engine, metadata
+from nps.db import make_engine
 
-target_metadata = metadata
+target_metadata = None  # schema is defined by the migration files themselves
 
 
 def run_migrations_online() -> None:
