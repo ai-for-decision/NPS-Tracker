@@ -1,0 +1,71 @@
+from datetime import date, timedelta
+
+import pytest
+
+from nps.compute import returns as R
+
+
+def series(points, link=None):
+    pts = sorted(points)
+    return R.Series([d for d, _ in pts], [v for _, v in pts], link)
+
+
+def test_add_months_clips_to_month_end():
+    assert R.add_months(date(2026, 3, 31), -1) == date(2026, 2, 28)
+    assert R.add_months(date(2024, 2, 29), -12) == date(2023, 2, 28)
+    assert R.add_months(date(2026, 1, 15), -3) == date(2025, 10, 15)
+
+
+def test_absolute_and_cagr():
+    # 10 -> 12.1 over 2 years = exactly 10% CAGR; 10 -> 11 = 10% absolute
+    assert R.compute_return(10_000_000, 12_100_000, "3Y", date(2023, 1, 1), date(2026, 1, 1))[1] == "cagr"
+    assert R.compute_return(10_000_000, 11_000_000, "1Y", date(2025, 1, 1), date(2026, 1, 1)) == (100000, "abs")
+    r, m = R.compute_return(10_000_000, 13_310_000, "3Y", date(2023, 1, 1), date(2026, 1, 1))
+    assert (r, m) == (100000, "cagr")
+
+
+def test_si_uses_days():
+    r, m = R.compute_return(10_000_000, 11_000_000, "SI", date(2025, 6, 1), date(2026, 1, 1))
+    assert m == "abs" and r == 100000
+    r, m = R.compute_return(10_000_000, 12_100_000, "SI", date(2024, 1, 1), date(2025, 12, 31))  # 730 days
+    assert m == "cagr" and r == 100000
+
+
+def test_start_falls_back_to_previous_nav_within_10_days():
+    s = series([(date(2025, 11, 14), 10_000_000), (date(2026, 11, 20), 11_000_000)])
+    row = R.period_row(s, "1Y", date(2026, 11, 20), 11_000_000)  # target 2025-11-20, NAV 6 days earlier
+    assert row["start_date"] == date(2025, 11, 14) and row["ret_e4"] == 100000
+
+
+def test_no_estimate_when_history_too_short_or_gap_too_big():
+    s = series([(date(2025, 11, 1), 10_000_000), (date(2026, 11, 20), 11_000_000)])
+    assert R.period_row(s, "1Y", date(2026, 11, 20), 11_000_000)["ret_e4"] is None  # 19-day gap
+    assert R.period_row(s, "3Y", date(2026, 11, 20), 11_000_000)["note"] == "not enough history"
+
+
+def test_1d_and_link_flag():
+    d0 = date(2026, 3, 31)
+    s = series([(d0, 10_000_000), (d0 + timedelta(days=1), 10_100_000), (d0 + timedelta(days=2), 10_201_000)],
+               link=d0 + timedelta(days=1))
+    row = R.period_row(s, "1D", d0 + timedelta(days=2), 10_201_000)
+    assert row["ret_e4"] == 10000 and not row["uses_link"]
+    row = R.period_row(s, "SI", d0 + timedelta(days=2), 10_201_000)
+    assert row["uses_link"]
+
+
+def test_ranks_share_ties_and_skip_stale():
+    end = date(2026, 11, 20)
+    mk = lambda a, b: series([(date(2025, 11, 20), a), (end, b)])
+    ser = {"A": mk(10, 12), "B": mk(10, 12), "C": mk(10, 11),
+           "D": series([(date(2025, 11, 5), 10), (date(2026, 11, 10), 20)])}
+    cats = {k: "SCHEME E - TIER I POP" for k in ser}
+    rows = {(r["code"], r["period"]): r for r in R.compute_as_of(ser, cats, end)}
+    assert (rows[("A", "1Y")]["rank"], rows[("B", "1Y")]["rank"], rows[("C", "1Y")]["rank"]) == (1, 1, 3)
+    assert rows[("A", "1Y")]["rank_of"] == 3
+    assert "rank" not in rows[("D", "1Y")] and rows[("D", "1Y")]["note"].startswith("latest NAV is")
+
+
+@pytest.mark.parametrize("p,expected", [("1W", date(2026, 11, 13)), ("YTD", date(2025, 12, 31)),
+                                        ("6M", date(2026, 5, 20)), ("10Y", date(2016, 11, 20))])
+def test_target_dates(p, expected):
+    assert R.target_date(date(2026, 11, 20), p) == expected

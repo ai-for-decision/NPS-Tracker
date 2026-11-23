@@ -40,16 +40,85 @@ def doctor(offline: bool = typer.Option(False, help="Skip the internet checks.")
     raise typer.Exit(1 if fails else 0)
 
 
+def _run_job(job: str, fn) -> None:
+    """Run a job with a run_log row, a runs.log line and a clear summary. Exit 1 on failure."""
+    import json
+    from datetime import datetime, timezone
+
+    from nps.db import get_db
+    from nps.doctor import log_run
+
+    db = get_db()
+    with db.engine.begin() as conn:
+        run_id = conn.execute(db.t.run_log.insert().values(job=job, status="running")).inserted_primary_key[0]
+    status, detail = "failed", {}
+    try:
+        detail = fn(db) or {}
+        status = "partial" if detail.get("errors") or detail.get("quarantined") else "ok"
+    except Exception as e:
+        detail = {"error": f"{type(e).__name__}: {e}"}
+        raise
+    finally:
+        with db.engine.begin() as conn:
+            conn.execute(db.t.run_log.update().where(db.t.run_log.c.id == run_id).values(
+                status=status, finished_at=datetime.now(timezone.utc), detail=json.dumps(detail, default=str)))
+        log_run(f"{job} {status} " + json.dumps(detail, default=str)[:500])
+        console.print(f"[bold]{job}: {status}[/bold]")
+        for k, v in detail.items():
+            console.print(f"  {k}: {v if not isinstance(v, list) or len(v) < 8 else f'{len(v)} items, first: {v[:5]}'}")
+    if status != "ok":
+        raise typer.Exit(1)
+
+
+def _nav_detail(s) -> dict:
+    return {"files": s.files, "rows_inserted": s.inserted, "nav_conflicts": s.conflicts,
+            "latest_nav_date": s.latest_date, "quarantined": s.quarantined, "errors": s.errors}
+
+
+def _compute(db) -> dict:
+    from nps.compute import returns
+
+    n = returns.recompute(db)
+    return {"return_rows": n}
+
+
 @run_app.command("daily")
 def run_daily() -> None:
-    """NAV + prices + portfolio polling + compute."""
-    _not_yet("`nps run daily`", "M1")
+    """NAV (+ later: prices, portfolio polling) and recompute. Safe to run repeatedly."""
+    from nps.http import PoliteClient
+    from nps.jobs import nav
+
+    def job(db):
+        with PoliteClient() as client:
+            d = _nav_detail(nav.run_daily(db, client))
+        d.update(_compute(db))
+        return d
+
+    _run_job("daily", job)
 
 
 @run_app.command("backfill")
-def run_backfill(from_: str = typer.Option(..., "--from", help="YYYY-MM")) -> None:
-    """Fetch history from a month onwards."""
-    _not_yet("`nps run backfill`", "M1")
+def run_backfill(
+    from_: str = typer.Option(None, "--from", help="YYYY-MM. Omit for full history."),
+    code: list[str] = typer.Option(None, "--code", help="Only these scheme codes (repeatable)."),
+) -> None:
+    """Fetch NAV history (full history by default) and recompute."""
+    from datetime import date
+
+    from nps.http import PoliteClient
+    from nps.jobs import nav
+
+    since = date.fromisoformat(from_ + "-01") if from_ else None
+
+    def job(db):
+        with PoliteClient() as client, console.status("starting...") as st:
+            s = nav.run_backfill(db, client, since=since, codes=code or None,
+                                 progress=lambda i, n, c: st.update(f"NAV history {i}/{n}: {c}"))
+        d = _nav_detail(s)
+        d.update(_compute(db))
+        return d
+
+    _run_job("backfill", job)
 
 
 @app.command()
