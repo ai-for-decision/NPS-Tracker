@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", label: "Screener" },
   { href: "/tracker", label: "Holdings tracker" },
   { href: "/moves", label: "Biggest moves" },
+  { href: "/analytics", label: "Overlap & metrics" },
 ];
 
 export function Nav() {
