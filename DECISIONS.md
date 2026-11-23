@@ -54,3 +54,25 @@
 
 ## 2026-11-24: Schema lives only in migrations
 - `nps/db.py` reflects tables from the database; there is no second hand-written copy to drift.
+
+## 2026-11-24: M3 PFs = LIC + Aditya Birla (operator's choice at the M2 gate)
+
+## 2026-11-24: Month-end prices come from the PF files themselves
+- **Choice:** P = disclosed market value ÷ quantity. No NSE needed for C1–C3 in M3 (NSE blocks us anyway).
+- **Exits:** a stock that left the file has no price in it; use the price implied by another loaded scheme holding it on the same statement date (`price_source = other_pf:<pf>`), else last month's price, marked **estimated** and listed in the verify report.
+- **Alternative:** NSE/BSE bhavcopy (blocked for automated clients).
+
+## 2026-11-24: Weights shown = value ÷ AUM; disclosed weights kept for checks
+- Display and C3 use value / GRAND TOTAL so one bad weight cell can't distort the tracker. Disclosed weights are stored (`pct_aum_e6`) and drive the C8 weight gate.
+
+## 2026-11-24: Scheme return r_p for C3
+- NAV return between the two statement dates from the POP variant, else DIRECT, else GS; a new class uses its predecessor's NAV before its launch (same joined history as the returns).
+
+## 2026-11-24: Corporate actions must cite a source
+- `corporate_action.source_url` is required; split/bonus/merger/ISIN-change adjust q_{t-1}. None entered: the Tata Motors demerger predates the loaded window (both entities held unchanged Mar–Oct 2026).
+
+## 2026-11-24: Unrecognised instruments are kept, not dropped
+- Stored as `unclassified`, shown in the tracker and verify report, and counted as unmapped for the 98% gate. Explicit ISIN rules: 01 equity, 04 preference (name check), 25 REIT/InvIT (name check), INF mutual fund.
+
+## 2026-11-24: OPEN — Aditya Birla Sep/Oct 2026 quarantined
+- Their TREPS row shows 0.0% weight while holding ₹29.99 Cr (Oct): disclosed weights sum to 98.33% (Sep) / 99.05% (Oct). Value ÷ AUM is 0.95% and the file's own Sub Total B agrees. Strict C8 → quarantined. Operator to decide whether a weight gap fully explained by rows whose disclosed weight disagrees with value ÷ AUM may load (with those rows flagged).

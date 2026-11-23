@@ -78,8 +78,44 @@ def _nav_detail(s) -> dict:
 def _compute(db) -> dict:
     from nps.compute import returns
 
+    from nps.compute import holding_change
+
     n = returns.recompute(db)
-    return {"return_rows": n}
+    return {"return_rows": n, "holding_change_rows": holding_change.recompute(db)}
+
+
+PORTFOLIO_PFS = ["lic", "aditya_birla"]  # M3 prototype; more PFs in M4
+
+
+def _portfolios(db, client, months: int = 2) -> dict:
+    from nps.jobs import holdings
+
+    out = {"portfolios_loaded": [], "quarantined": [], "errors": []}
+    for pf in PORTFOLIO_PFS:
+        try:
+            s = holdings.fetch_recent(db, client, pf, months=months)
+            out["portfolios_loaded"] += s.loaded
+            out["quarantined"] += s.quarantined
+        except Exception as e:  # one PF failing must not stop the others
+            out["errors"].append(f"{pf}: {type(e).__name__}: {e}")
+    return out
+
+
+def _poll_portfolios_today(db) -> bool:
+    """Days 1-20 of the month: every run. Otherwise: if no portfolio poll in the last 7 days."""
+    from datetime import date, datetime, timedelta, timezone
+
+    import sqlalchemy as sa
+
+    if date.today().day <= 20:
+        return True
+    with db.engine.connect() as c:
+        last = c.execute(sa.select(sa.func.max(db.t.fetch_log.c.fetched_at)).where(db.t.fetch_log.c.source.like("pf_%"))).scalar()
+    if last is None:
+        return True
+    last = datetime.fromisoformat(str(last)) if isinstance(last, str) else last
+    last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+    return last < datetime.now(timezone.utc) - timedelta(days=7)
 
 
 @run_app.command("daily")
@@ -97,6 +133,11 @@ def run_daily() -> None:
                 inc = inception.refresh(db, client)
                 d["errors"] = d["errors"] + inc.pop("errors")
                 d.update(inc)
+            if _poll_portfolios_today(db):
+                pr = _portfolios(db, client)
+                d["errors"] += pr.pop("errors")
+                d["quarantined"] = d["quarantined"] + pr.pop("quarantined")
+                d.update(pr)
         d.update(_compute(db))
         return d
 
@@ -131,13 +172,37 @@ def run_backfill(
     _run_job("backfill", job)
 
 
+@run_app.command("portfolios")
+def run_portfolios(months: int = typer.Option(7, help="How many recent months to fetch per PF.")) -> None:
+    """Fetch, gate and load recent monthly portfolios (LIC, Aditya Birla) and recompute changes."""
+    from nps.http import PoliteClient
+
+    def job(db):
+        with PoliteClient() as client:
+            d = _portfolios(db, client, months=months)
+        d.update(_compute(db))
+        return d
+
+    _run_job("portfolios", job)
+
+
 @app.command()
 def verify(
     month: str = typer.Option(None, help="YYYY-MM holdings month (M3). Omit to check NAV returns against NPS Trust."),
 ) -> None:
     """Build a verification report for the operator."""
     if month:
-        _not_yet("`nps verify --month` (holdings)", "M3")
+        from datetime import date as _date
+
+        from nps.reports import verify_month
+
+        def mjob(db):
+            path = verify_month.build(db, _date.fromisoformat(month + "-01"))
+            console.print(f"Report: {path}")
+            return {"report": str(path)}
+
+        _run_job("verify_month", mjob)
+        return
 
     from nps.http import PoliteClient
     from nps.reports import returns_check

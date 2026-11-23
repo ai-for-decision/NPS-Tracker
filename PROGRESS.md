@@ -64,3 +64,24 @@
 Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis. Report: `reports/source_coverage.html`.
 
 **Next:** finish M1 gate report; operator picks 2 PFs for M3.
+
+## 2026-11-24: M3 holdings prototype (LIC + Aditya Birla, E Tier I)
+
+**Changed**
+- Adapters: LIC (paginated listing, month read from file), Aditya Birla (dated links). `nps run portfolios`; `nps run daily` polls PFs (days 1–20 daily, then weekly).
+- Parser: shared PFRDA sheet reader (columns by header label, totals, sections, source row kept) + per-PF layout; unknown layouts quarantine.
+- Schema 0005/0006: instrument, instrument_alias, portfolio_file, scheme_month, holding, corporate_action, mart_holding_change.
+- C8 gates with per-row weight diagnosis; C1–C5 computed (flow, price effect, passive/active weight, minimum base, status, months held, rank, holders).
+- API /api/holdings/schemes, /api/tracker, /api/popup, /api/moves. Web: /tracker (wide/compact, section totals reconciling to 100%, |flow| sort, hover popup with source rows, rules panel saved to saved_screen), /moves (same-month only).
+- `nps verify --month YYYY-MM` → reports/verify_<month>.html (coverage, top 10 with source rows, 20 raw-vs-DB re-reads, biggest moves with C2/C3, quarantine/estimated, 30 popups to check).
+
+**Verified**
+- 82 tests pass (golden files for LIC Oct/Jul and Aditya Birla Oct/Aug; C2–C5 hand examples; loader idempotent; quarantine path).
+- Loaded: LIC Mar–Oct 2026 (8), Aditya Birla Apr–Aug 2026 (5). Every loaded month: Σ value = AUM exactly; 100% of value mapped.
+- flow + price effect = Δ value to the paise on all 1,050 rows with both. verify_2026-08: 0/20 raw-vs-DB mismatches.
+- Spot check: Kotak Mahindra Bank, LIC Oct 2026: ₹1,82,79,83,544.80 / 39,60,103 sh = ₹461.60 (popup shows ₹461.60, source row 19).
+
+**Open**
+- Aditya Birla Sep/Oct quarantined (TREPS 0% weight cell) — operator decision.
+- M3 gate: operator checks 30 popups (reports/verify_2026-08.html §6).
+- M1 gate: operator's 20-row spot check still pending.
