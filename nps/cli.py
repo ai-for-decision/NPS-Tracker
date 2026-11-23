@@ -127,16 +127,82 @@ def verify(month: str = typer.Option(..., help="YYYY-MM")) -> None:
     _not_yet("`nps verify`", "M3")
 
 
+def _web_needs_build() -> bool:
+    from nps import config
+
+    web, out = config.ROOT / "web", config.ROOT / "web" / "out" / "index.html"
+    if not out.exists():
+        return True
+    built = out.stat().st_mtime
+    srcs = [p for d in ("app", "components", "lib") for p in (web / d).rglob("*") if p.is_file()]
+    srcs += [web / "package.json", web / "next.config.ts"]
+    return any(p.stat().st_mtime > built for p in srcs if p.exists())
+
+
 @app.command()
-def serve() -> None:
-    """Start the API and web app and open the browser."""
-    _not_yet("`nps serve`", "M1")
+def serve(
+    port: int = typer.Option(8000, help="Port for the local server."),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Don't open the browser."),
+) -> None:
+    """Start the local app (API + web on one port) and open the browser."""
+    import shutil
+    import subprocess
+    import threading
+    import webbrowser
+    from pathlib import Path
+
+    import uvicorn
+
+    from nps import config
+
+    if _web_needs_build():
+        npm = shutil.which("npm") or str(Path.home() / ".local/bin/npm")
+        env = {**__import__("os").environ, "PATH": f"{Path.home() / '.local/bin'}:{__import__('os').environ.get('PATH', '')}"}
+        console.print("Building the web app (first run or code changed)...")
+        if not (config.ROOT / "web" / "node_modules").exists():
+            subprocess.run([npm, "install", "--silent"], cwd=config.ROOT / "web", check=True, env=env)
+        subprocess.run([npm, "run", "build"], cwd=config.ROOT / "web", check=True, env=env,
+                       stdout=subprocess.DEVNULL)
+    from nps.api.app import create_app
+
+    url = f"http://127.0.0.1:{port}/"
+    console.print(f"NPS Tracker running at [bold]{url}[/bold]  (Ctrl+C to stop)")
+    if not no_browser:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
 
 
 @app.command()
 def status() -> None:
-    """Last runs, what's missing this month, quarantine count."""
-    _not_yet("`nps status`", "M1")
+    """Last runs, data freshness, quarantine and conflict counts."""
+    import sqlalchemy as sa
+
+    from nps.db import get_db
+
+    db = get_db()
+    t = db.t
+    with db.engine.connect() as c:
+        runs = c.execute(sa.select(t.run_log).order_by(t.run_log.c.id.desc()).limit(5)).all()
+        latest = c.execute(sa.select(sa.func.max(t.nav_daily.c.nav_date))).scalar()
+        n_nav = c.execute(sa.select(sa.func.count()).select_from(t.nav_daily)).scalar()
+        n_var = c.execute(sa.select(sa.func.count()).select_from(t.variant)).scalar()
+        stale = c.execute(
+            sa.select(sa.func.count()).select_from(
+                sa.select(t.nav_daily.c.code).group_by(t.nav_daily.c.code)
+                .having(sa.func.max(t.nav_daily.c.nav_date) < latest).subquery())).scalar() if latest else 0
+        q = c.execute(sa.select(t.quarantine).where(t.quarantine.c.resolved_at.is_(None))).all()
+        conflicts = c.execute(sa.select(sa.func.count()).select_from(t.nav_conflict)).scalar()
+    console.print(f"Latest NAV date: [bold]{latest}[/bold]  ·  {n_var} variants  ·  {n_nav:,} NAV rows")
+    console.print(f"Variants without a NAV on the latest date: {stale}")
+    console.print(f"Open quarantine: {len(q)}  ·  NAV conflicts: {conflicts}")
+    for r in q[:10]:
+        console.print(f"  [red]quarantined[/red] {r.source}: {r.reason}")
+    table = Table(title="Last runs")
+    for col in ("job", "started", "status", "detail"):
+        table.add_column(col, overflow="fold")
+    for r in runs:
+        table.add_row(r.job, str(r.started_at)[:19], r.status, (r.detail or "")[:160])
+    console.print(table)
 
 
 @schedule_app.command("install")

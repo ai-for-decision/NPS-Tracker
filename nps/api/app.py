@@ -1,0 +1,166 @@
+"""FastAPI app: reads only the local DB. Serves the built web app at / when present."""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from datetime import date, timedelta
+from pathlib import Path
+
+import sqlalchemy as sa
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from nps import config
+from nps.compute.returns import PERIODS
+from nps.db import DB, get_db
+
+WEB_OUT = config.ROOT / "web" / "out"
+
+
+def db_dep() -> DB:
+    return get_db()
+
+
+def current_user() -> int:
+    """v0: the single local user. Later: read the session. Nothing else should change."""
+    return 1
+
+
+def _d(x) -> date | None:
+    return None if x is None else (x if isinstance(x, date) else date.fromisoformat(str(x)))
+
+
+def create_app(db_factory=db_dep) -> FastAPI:
+    app = FastAPI(title="NPS Tracker API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+
+    @app.get("/api/meta")
+    def meta(db: DB = Depends(db_factory)):
+        t = db.t
+        with db.engine.connect() as c:
+            as_of = _d(c.execute(sa.select(sa.func.max(t.mart_variant_return.c.as_of))).scalar())
+            last_ok = c.execute(sa.select(t.run_log.c.job, t.run_log.c.finished_at, t.run_log.c.status)
+                                .where(t.run_log.c.status.in_(["ok", "partial"]))
+                                .order_by(t.run_log.c.id.desc()).limit(1)).first()
+            open_q = c.execute(sa.select(sa.func.count()).select_from(t.quarantine)
+                               .where(t.quarantine.c.resolved_at.is_(None))).scalar()
+            conflicts = c.execute(sa.select(sa.func.count()).select_from(t.nav_conflict)).scalar()
+        return {
+            "data_as_of": as_of,
+            "last_run": None if not last_ok else {"job": last_ok.job, "finished_at": str(last_ok.finished_at), "status": last_ok.status},
+            "open_quarantine": open_q,
+            "nav_conflicts": conflicts,
+            "periods": PERIODS,
+        }
+
+    @app.get("/api/screener")
+    def screener(db: DB = Depends(db_factory)):
+        t = db.t
+        m = t.mart_variant_return
+        with db.engine.connect() as c:
+            as_ofs = [_d(r[0]) for r in c.execute(sa.select(m.c.as_of).distinct().order_by(m.c.as_of.desc()))]
+            if not as_ofs:
+                return {"as_of": None, "rows": []}
+            as_of, prev = as_ofs[0], (as_ofs[1] if len(as_ofs) > 1 else None)
+            meta_rows = c.execute(
+                sa.select(t.variant.c.code, t.variant.c.plan, t.variant.c.short_label, t.variant.c.published_name,
+                          t.variant.c.sector, t.variant.c.classified, t.scheme.c.scheme_key, t.scheme.c.family,
+                          t.scheme.c.asset_class, t.scheme.c.tier, t.pension_fund.c.pfm_id,
+                          t.pension_fund.c.short_name, t.pension_fund.c.name.label("pf_name"))
+                .join(t.scheme, t.scheme.c.scheme_key == t.variant.c.scheme_key)
+                .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id)
+            ).all()
+            rets = c.execute(sa.select(m).where(m.c.as_of.in_([a for a in (as_of, prev) if a]))).all()
+            links = {r.code: (r.predecessor_code, _d(r.link_date)) for r in c.execute(sa.select(t.variant_link))}
+            spark_from = as_of - timedelta(days=366)
+            spark = defaultdict(list)
+            q = (sa.select(t.nav_daily.c.code, t.nav_daily.c.nav_date, t.nav_daily.c.nav_e6)
+                 .where(t.nav_daily.c.nav_date >= spark_from).order_by(t.nav_daily.c.code, t.nav_daily.c.nav_date))
+            for code, d, v in c.execute(q):
+                spark[code].append((_d(d), v))
+        cur = defaultdict(dict)
+        before = defaultdict(dict)
+        for r in rets:
+            (cur if _d(r.as_of) == as_of else before)[r.code][r.period] = r
+        rows = []
+        for v in meta_rows:
+            pr = cur.get(v.code)
+            if not pr:
+                continue
+            any_r = next(iter(pr.values()))
+            returns = {}
+            for p in PERIODS:
+                r = pr.get(p)
+                if r is None:
+                    continue
+                b = before.get(v.code, {}).get(p)
+                returns[p] = {
+                    "ret": None if r.ret_e4 is None else r.ret_e4 / 10_000,
+                    "rank": r.rank, "rank_of": r.rank_of,
+                    "rank_change": (b.rank - r.rank) if (b is not None and b.rank and r.rank) else None,
+                    "start_date": _d(r.start_date), "method": r.method, "uses_link": bool(r.uses_link), "note": r.note,
+                }
+            pts = spark.get(v.code, [])
+            weekly = [round(val / 1e6, 4) for i, (d, val) in enumerate(pts) if i % 5 == 0 or i == len(pts) - 1]
+            rows.append({
+                "code": v.code, "pfm_id": v.pfm_id, "pf": v.short_name or v.pf_name, "pf_name": v.pf_name,
+                "scheme_key": v.scheme_key, "family": v.family, "asset_class": v.asset_class, "tier": v.tier,
+                "plan": v.plan, "sector": v.sector, "label": v.short_label or v.published_name,
+                "name": v.published_name, "classified": bool(v.classified),
+                "nav": any_r.end_nav_e6 / 1_000_000, "nav_date": _d(any_r.end_date),
+                "link": None if v.code not in links else {"predecessor": links[v.code][0], "date": links[v.code][1]},
+                "returns": returns, "spark": weekly,
+            })
+        return {"as_of": as_of, "rank_change_vs": prev, "rows": rows}
+
+    @app.get("/api/screens")
+    def list_screens(page: str = "screener", db: DB = Depends(db_factory), user: int = Depends(current_user)):
+        s = db.t.saved_screen
+        with db.engine.connect() as c:
+            rs = c.execute(sa.select(s).where(s.c.user_id == user, s.c.page == page).order_by(s.c.name)).all()
+        return [{"id": r.id, "name": r.name, "rule": json.loads(r.rule_json)} for r in rs]
+
+    @app.post("/api/screens")
+    def save_screen(body: dict, db: DB = Depends(db_factory), user: int = Depends(current_user)):
+        name, page, rule = body.get("name"), body.get("page", "screener"), body.get("rule")
+        if not name or not isinstance(rule, dict):
+            raise HTTPException(400, "name and rule are required")
+        s = db.t.saved_screen
+        with db.engine.begin() as c:
+            existing = c.execute(sa.select(s.c.id).where(s.c.user_id == user, s.c.page == page, s.c.name == name)).scalar()
+            vals = dict(rule_json=json.dumps(rule), updated_at=sa.func.current_timestamp())
+            if existing:
+                c.execute(s.update().where(s.c.id == existing).values(**vals))
+                return {"id": existing}
+            new_id = c.execute(s.insert().values(user_id=user, page=page, name=name, **vals)).inserted_primary_key[0]
+        return {"id": new_id}
+
+    @app.delete("/api/screens/{screen_id}")
+    def delete_screen(screen_id: int, db: DB = Depends(db_factory), user: int = Depends(current_user)):
+        s = db.t.saved_screen
+        with db.engine.begin() as c:
+            n = c.execute(s.delete().where(s.c.id == screen_id, s.c.user_id == user)).rowcount
+        if not n:
+            raise HTTPException(404)
+        return {"deleted": screen_id}
+
+    if WEB_OUT.exists():
+        app.mount("/_next", StaticFiles(directory=WEB_OUT / "_next"), name="next")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def web(path: str):
+            if path.startswith("api/"):
+                raise HTTPException(404)
+            f = (WEB_OUT / path).resolve()
+            if WEB_OUT in f.parents and f.is_file():
+                return FileResponse(f)
+            for cand in (WEB_OUT / f"{path}.html", WEB_OUT / path / "index.html"):
+                if cand.resolve().is_file() and WEB_OUT in cand.resolve().parents:
+                    return FileResponse(cand)
+            return FileResponse(WEB_OUT / "index.html")
+
+    return app
+
+
+app = create_app()

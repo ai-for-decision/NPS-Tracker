@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #ffffff;
+  --panel: #f7f7f8;
+  --fg: #16181d;
+  --muted: #646a73;
+  --line: #e4e6ea;
+  --accent: #2557d6;
+  --accent-soft: #e8eefc;
+  --pos: #0f7a3d;
+  --neg: #c0312b;
+  --row-hover: #f3f5f9;
+  --row-active: #e8eefc;
+}
+.dark {
+  --bg: #111317;
+  --panel: #191c21;
+  --fg: #e7e9ee;
+  --muted: #9aa1ab;
+  --line: #2a2e35;
+  --accent: #7aa2ff;
+  --accent-soft: #1e2840;
+  --pos: #4cc38a;
+  --neg: #ff7b72;
+  --row-hover: #1b1f26;
+  --row-active: #1e2840;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+}
+
+.num { font-variant-numeric: tabular-nums; }
