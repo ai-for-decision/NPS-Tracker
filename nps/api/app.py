@@ -33,6 +33,9 @@ def _d(x) -> date | None:
 
 def create_app(db_factory=db_dep) -> FastAPI:
     app = FastAPI(title="NPS Tracker API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+    from nps.api.holdings import router as holdings_router
+
+    app.include_router(holdings_router(db_factory))
 
     @app.get("/api/meta")
     def meta(db: DB = Depends(db_factory)):

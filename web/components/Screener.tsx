@@ -13,6 +13,7 @@ import {
 import { Meta, PERIODS, Period, Row, ScreenerData } from "@/lib/types";
 import { ASSET_LABEL, SECTOR_LABEL, fmtDate, nav, pctText } from "@/lib/format";
 import { Sparkline } from "./Sparkline";
+import { Nav } from "./Nav";
 
 type Dim = "pf" | "fam" | "ac" | "tier" | "plan" | "sec";
 const DIMS: { key: Dim; label: string; get: (r: Row) => string; show: (v: string, rows: Row[]) => string }[] = [
@@ -214,7 +215,7 @@ export default function Screener() {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-line px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h1 className="text-lg font-semibold">NPS Screener</h1>
+        <Nav />
         <span className="text-sm text-muted">
           Data as of <b className="text-fg">{fmtDate(data?.as_of)}</b>
           {meta?.last_run && <> · last update {meta.last_run.status === "ok" ? "OK" : meta.last_run.status}</>}
