@@ -109,3 +109,11 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 ## 2026-11-24: Inbox for blocked funds
 - `~/NPS Inbox` + folder watcher (`nps inbox install|status|remove`, `nps ingest`). Kotak layout added (and standard layouts for SBI/UTI/HDFC/Tata, unverified until a file arrives). Kotak Oct 2026 loaded via the watcher. 114 tests pass.
 - Probes recorded: no sitemap/feed/archive route for SBI, UTI, Kotak, HDFC, Tata; Kotak note corrected (never got through).
+
+## 2026-11-24: UI redesign (operator request)
+- Design system: light/dark tokens, app shell (nav, data date, ₹ format, theme shared across pages), cards, dropdown multi-selects with counts, segmented controls, status badges, ⓘ tips and "How to read this page" panels driven by one glossary (web/lib/glossary.ts) that mirrors the code's definitions.
+- Screener: filter dropdowns + removable pills, column picker, density, saved views (saved_screen), shareable URLs.
+- Tracker: every header sorts (incl. each month by weight; Flow cycles largest trades → buys → sells), search, status/asset filters, summary cards, compact-view column picker, rules panel restyled.
+- Biggest moves: fund picker, buys/sells, status, minimum size (server-side), totals, held-by.
+- Overlap & metrics: fund picker (server-side; fewer funds unlock more months), sortable metrics, pair selectors.
+- Fix found while testing: MF NAVs (to 23 Nov) had pushed the NPS returns date past NPS Trust's latest (20 Nov), dropping ranks; returns now use NPS NAVs only.

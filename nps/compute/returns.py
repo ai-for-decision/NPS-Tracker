@@ -123,7 +123,8 @@ def load_series(db: DB) -> tuple[dict[str, Series], dict[str, str]]:
     t = db.t
     raw: dict[str, list[tuple[date, int]]] = defaultdict(list)
     with db.engine.connect() as conn:
-        for code, d, v in conn.execute(sa.select(t.nav_daily.c.code, t.nav_daily.c.nav_date, t.nav_daily.c.nav_e6)):
+        for code, d, v in conn.execute(sa.select(t.nav_daily.c.code, t.nav_daily.c.nav_date, t.nav_daily.c.nav_e6)
+                                       .where(~t.nav_daily.c.code.like("MF%"))):  # NPS only; MF NAVs serve holdings maths
             raw[code].append((d if isinstance(d, date) else date.fromisoformat(str(d)), v))
         links = {r.code: (r.predecessor_code, r.link_date) for r in conn.execute(sa.select(t.variant_link))}
         inceptions = {r.code: (r.inception_date if isinstance(r.inception_date, date) else date.fromisoformat(str(r.inception_date)))
@@ -175,7 +176,7 @@ def compute_as_of(series: dict[str, Series], cats: dict[str, str], as_of: date) 
 
 def latest_nav_date(db: DB) -> date | None:
     with db.engine.connect() as conn:
-        d = conn.execute(sa.select(sa.func.max(db.t.nav_daily.c.nav_date))).scalar()
+        d = conn.execute(sa.select(sa.func.max(db.t.nav_daily.c.nav_date)).where(~db.t.nav_daily.c.code.like("MF%"))).scalar()
     return None if d is None else (d if isinstance(d, date) else date.fromisoformat(str(d)))
 
 

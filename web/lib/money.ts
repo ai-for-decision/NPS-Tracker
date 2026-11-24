@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApp } from "@/components/AppShell";
 
 export type NumMode = "in" | "intl";
 
-/** Per-viewer preference: Indian (lakh/crore) or international (K/M/B). */
+/** Per-viewer preference shared across pages (set in the header): Indian (lakh/crore) or international. */
 export function useNumMode(): [NumMode, (m: NumMode) => void] {
-  const [mode, setMode] = useState<NumMode>("in");
-  useEffect(() => {
-    try { const v = localStorage.getItem("numMode"); if (v === "in" || v === "intl") setMode(v); } catch {}
-  }, []);
-  const set = (m: NumMode) => { setMode(m); try { localStorage.setItem("numMode", m); } catch {} };
-  return [mode, set];
+  const { mode, setMode } = useApp();
+  return [mode, setMode];
 }
 
 /** ₹ amount, compact: ₹12.34 Cr / ₹5.6 L (Indian) or ₹1.23B / ₹45.6M (international). */

@@ -125,7 +125,7 @@ export function HoldingPopup({ scheme, month, instrument, mode, children }: {
       {open && (
         <FloatingPortal>
           <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()}
-            className="z-50 w-80 rounded-md border border-line bg-panel shadow-lg p-3 text-fg">
+            className="pop z-50 w-80 p-3 text-fg text-left">
             {pinned && <div className="text-[10px] uppercase tracking-wide text-muted mb-1">pinned · Esc to close</div>}
             {err ? <div className="text-neg text-sm">Could not load: {err}</div> : data ? <Body d={data} mode={mode} /> : <div className="text-muted text-sm">Loading…</div>}
           </div>

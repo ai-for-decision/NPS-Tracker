@@ -77,12 +77,12 @@ export function RulesPanel({ rules, setRules, rows }: { rules: Rule[]; setRules:
   const counts = rules.map((rule) => rows.filter((r) => evalRules([rule], r).length).length);
 
   return (
-    <aside className="w-80 shrink-0 border-l border-line bg-panel overflow-auto p-3 text-sm space-y-3" aria-label="Highlight rules">
+    <aside className="overflow-auto max-h-[calc(100vh-20rem)] p-3 text-sm space-y-3" aria-label="Highlight rules">
       <div className="flex items-center justify-between">
         <h2 className="font-semibold">Highlight rules</h2>
         <div className="flex gap-1">
-          <button onClick={() => setRules([...rules, blank(rules.length)])} className="border border-line rounded px-2 py-0.5 hover:bg-bg">+ Rule</button>
-          <button onClick={save} className="border border-accent text-accent rounded px-2 py-0.5">Save</button>
+          <button onClick={() => setRules([...rules, blank(rules.length)])} className="btn h-7">+ Rule</button>
+          <button onClick={save} className="btn btn-primary h-7">Save</button>
         </div>
       </div>
       {msg && <div className="text-xs text-muted">{msg}{savedId ? ` (screen #${savedId})` : ""}</div>}

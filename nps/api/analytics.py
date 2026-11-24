@@ -46,9 +46,9 @@ def _load(c, t, month: date, schemes: set[str] | None = None, universe: str = "n
     return sms, hs
 
 
-def _months(c, t, universe: str = "nps"):
+def _months(c, t, universe: str = "nps", chosen: set[str] | None = None):
     sms = [s for s in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
-           if in_universe(s.scheme_key, universe)]
+           if in_universe(s.scheme_key, universe) and (not chosen or s.scheme_key in chosen)]
     by = defaultdict(set)
     for s in sms:
         by[_d(s.month)].add(s.scheme_key)
@@ -60,14 +60,17 @@ def router(db_dep) -> APIRouter:
     r = APIRouter(prefix="/api")
 
     @r.get("/analytics")
-    def analytics(month: date | None = None, universe: str = "nps", db: DB = Depends(db_dep)):
+    def analytics(month: date | None = None, universe: str = "nps", schemes: str = "", db: DB = Depends(db_dep)):
         t = db.t
         with db.engine.connect() as c:
-            months, complete, by = _months(c, t, universe)
+            available = sorted({x.scheme_key for x in c.execute(sa.select(t.scheme_month.c.scheme_key)).all()
+                                if in_universe(x.scheme_key, universe)})
+            chosen = {k for k in schemes.split(",") if k in available} or set(available)
+            months, complete, by = _months(c, t, universe, chosen)
             if not months:
                 return {"month": None, "schemes": [], "matrix": []}
             month = month or (complete[-1] if complete else months[-1])
-            sms, hs = _load(c, t, month, universe=universe)
+            sms, hs = _load(c, t, month, schemes=chosen)
             prev = prev_month(month)
             aum_prev = {r.scheme_key: r.aum_paise for r in c.execute(sa.select(t.scheme_month).where(t.scheme_month.c.month == prev))}
             m = t.mart_holding_change
@@ -104,7 +107,9 @@ def router(db_dep) -> APIRouter:
                 ov = overlap(hs[a], hs[b])
                 matrix.append({"a": a, "b": b, "overlap_w": _f(ov["overlap_w"], 2), "common": ov["common"], "jaccard": _f(ov["jaccard"], 3)})
         missing = sorted({s for ks in by.values() for s in ks} - set(sms))
-        return {"month": month, "universe": universe, "months": months, "complete_months": complete, "cap_list_period": period,
+        avail = [{"scheme": k, "pf": (meta[k].short_name if k in meta else k), "family": (meta[k].family if k in meta else "")} for k in available]
+        return {"month": month, "universe": universe, "available": avail, "chosen": sorted(chosen),
+                "months": months, "complete_months": complete, "cap_list_period": period,
                 "missing_schemes": missing, "schemes": out, "matrix": matrix}
 
     @r.get("/overlap")

@@ -177,38 +177,58 @@ def router(db_dep) -> APIRouter:
         }
 
     @r.get("/moves")
-    def moves(month: date | None = None, limit: int = 100, universe: str = "nps", db: DB = Depends(db_dep)):
-        """Biggest |flow ₹| across schemes, for one month in which every scheme with holdings is loaded (C7)."""
+    def moves(month: date | None = None, limit: int = 200, universe: str = "nps", schemes: str = "",
+              direction: str = "all", statuses: str = "", min_flow_cr: float = 0.0, db: DB = Depends(db_dep)):
+        """Biggest |flow ₹| across the chosen schemes for one month in which all of them are loaded (C7).
+
+        schemes: comma-separated scheme keys (default: every scheme in the universe)
+        direction: all | buys | sells;  statuses: comma-separated (NEW,ADD,...);  min_flow_cr: minimum |flow| in ₹ crore
+        """
         from nps.api.analytics import in_universe
 
         t = db.t
         m = t.mart_holding_change
         with db.engine.connect() as c:
-            sms = [s for s in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
-                   if in_universe(s.scheme_key, universe)]
+            sms = [x for x in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
+                   if in_universe(x.scheme_key, universe)]
+            names = {x.scheme_key: x for x in c.execute(
+                sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
+                .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
+            available = sorted({x.scheme_key for x in sms})
+            chosen = [k for k in schemes.split(",") if k in available] or available
             by_month = defaultdict(set)
-            for s in sms:
-                by_month[_d(s.month)].add(s.scheme_key)
-            schemes = {s.scheme_key for s in sms}
-            complete = sorted(mo for mo, ks in by_month.items() if ks == schemes)
+            for x in sms:
+                by_month[_d(x.month)].add(x.scheme_key)
+            complete = sorted(mo for mo, ks in by_month.items() if set(chosen) <= ks)
             if month is None:
                 if not complete:
-                    return {"month": None, "note": "no month in which every scheme is loaded", "rows": []}
+                    return {"month": None, "complete_months": [], "schemes": [], "rows": [],
+                            "note": "no month in which every chosen scheme is loaded"}
                 month = complete[-1]
-            rows = c.execute(sa.select(m, t.instrument.c.name, t.instrument.c.isin, t.pension_fund.c.short_name, t.scheme.c.family)
-                             .join(t.instrument, t.instrument.c.instrument_id == m.c.instrument_id)
-                             .join(t.scheme, t.scheme.c.scheme_key == m.c.scheme_key)
-                             .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id)
-                             .where(m.c.month == month, m.c.flow_paise.is_not(None),
-                                    m.c.scheme_key.in_(sorted({s.scheme_key for s in sms})))
-                             .order_by(sa.func.abs(m.c.flow_paise).desc()).limit(max(1, min(limit, 500)))).all()
-        missing = sorted(schemes - by_month.get(month, set()))
-        return {"month": month, "complete_months": complete, "missing_schemes": missing,
-                "note": None if not missing else f"{len(missing)} scheme(s) not loaded for this month: comparisons exclude them",
-                "rows": [{"scheme": x.scheme_key, "pf": x.short_name, "family": x.family, "instrument_id": x.instrument_id,
-                          "name": x.name, "isin": x.isin, "status": x.status, "flow": _rs(x.flow_paise),
-                          "price_effect": _rs(x.price_effect_paise), "active_dw": _pct(x.active_dw_e6),
-                          "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000, "estimated": bool(x.estimated)}
+            q = (sa.select(m, t.instrument.c.name, t.instrument.c.isin, t.instrument.c.industry)
+                 .join(t.instrument, t.instrument.c.instrument_id == m.c.instrument_id)
+                 .where(m.c.month == month, m.c.flow_paise.is_not(None), m.c.flow_paise != 0, m.c.scheme_key.in_(chosen)))
+            if direction == "buys":
+                q = q.where(m.c.flow_paise > 0)
+            elif direction == "sells":
+                q = q.where(m.c.flow_paise < 0)
+            st = [x for x in statuses.split(",") if x]
+            if st:
+                q = q.where(m.c.status.in_(st))
+            if min_flow_cr > 0:
+                q = q.where(sa.func.abs(m.c.flow_paise) >= int(min_flow_cr * 1e9))
+            rows = c.execute(q.order_by(sa.func.abs(m.c.flow_paise).desc()).limit(max(1, min(limit, 1000)))).all()
+        missing = sorted(set(chosen) - by_month.get(month, set()))
+        label = lambda k: {"scheme": k, "pf": (names[k].short_name or names[k].name) if k in names else k,
+                           "family": names[k].family if k in names else ""}
+        return {"month": month, "complete_months": complete, "schemes": [label(k) for k in available], "chosen": chosen,
+                "note": None if not missing else f"{len(missing)} chosen scheme(s) not loaded for this month",
+                "rows": [{**label(x.scheme_key), "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin,
+                          "industry": x.industry, "status": x.status, "negligible_base": bool(x.negligible_base),
+                          "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise), "v": _rs(x.v_paise),
+                          "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "active_dw": _pct(x.active_dw_e6),
+                          "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000, "estimated": bool(x.estimated),
+                          "holders": x.holders, "holders_of": x.holders_of}
                          for x in rows]}
 
     return r
