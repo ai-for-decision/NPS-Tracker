@@ -4,6 +4,7 @@ Aditya Birla has only October loaded here, so it also exercises the same-month r
 "previous month not loaded" status.
 """
 
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
@@ -181,3 +182,38 @@ def test_portfolios_crud_is_user_scoped(env):
 def test_portfolio_validation(env, body):
     _, client = env
     assert client.post("/api/portfolios", json=body).status_code == 400
+
+
+# ---------------------------------------------------------------- overlap: similar funds, pair shares
+def test_similar_funds_ranked_and_consistent_with_pair_overlap(env):
+    _, client = env
+    r = client.get("/api/overlap/similar", params={"scheme": LIC}).json()
+    assert r["month"] == "2026-10-01" and r["compared"] == 1 and r["rows"][0]["scheme"] == AB
+    pair = client.get("/api/overlap", params={"a": LIC, "b": AB, "month": "2026-10-01"}).json()
+    assert r["rows"][0]["overlap_w"] == pair["overlap_w"]
+    # each fund's own weight in the shared names is at least the overlap (overlap takes the smaller weight)
+    assert pair["a_common_w"] >= pair["overlap_w"] and pair["b_common_w"] >= pair["overlap_w"]
+    assert pair["a_sec_w"] >= pair["a_common_w"]
+    # September: only LIC is loaded, so nothing to compare with (never mixed with October)
+    assert client.get("/api/overlap/similar", params={"scheme": LIC, "month": "2026-09-01"}).json()["rows"] == []
+    assert client.get("/api/overlap/similar", params={"scheme": "PFM999:NOPE"}).status_code == 404
+
+
+def test_analytics_without_pairs_and_across_universes(env):
+    _, client = env
+    a = client.get("/api/analytics", params={"universe": "all", "pairs": "false"}).json()
+    assert a["matrix"] == [] and len(a["schemes"]) == 2
+    b = client.get("/api/analytics", params={"universe": "all", "schemes": f"{LIC},{AB}"}).json()
+    assert len(b["matrix"]) == 1
+
+
+def test_stale_amc_is_reported(env):
+    db, _ = env
+    from nps.jobs import mf as mfjob
+    assert mfjob.stale_amcs(db, {"PFM003", "PFM010"}) == []  # both have October
+    with db.engine.begin() as c:
+        c.execute(sa.delete(db.t.scheme_month).where(db.t.scheme_month.c.scheme_key == AB))
+        c.execute(db.t.scheme_month.insert().values(scheme_key=AB, month=date(2026, 7, 1), as_of=date(2026, 7, 31), aum_paise=1,
+                                                    portfolio_file_id=1))
+    msg = mfjob.stale_amcs(db, {"PFM003", "PFM010"})
+    assert len(msg) == 1 and msg[0].startswith("PFM010: newest portfolio is Jul 2026")

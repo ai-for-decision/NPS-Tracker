@@ -7,7 +7,7 @@ import {
 
 export interface FundInfo {
   scheme_key: string; pf: string; family: string; universe: "nps" | "mf"; category: string; display_name: string | null;
-  months: { month: string }[];
+  months: { month: string; aum?: number | null }[];
 }
 
 /** Category tags (sources/mf_universe.yaml) with their colours; NPS schemes keep their own family label. */

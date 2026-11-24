@@ -74,7 +74,7 @@ ADAPTERS = [
     Amc("mf_groww", "MFGROWW", "Groww Mutual Fund", "Groww", "https://growwmf.in/statutory-disclosure/portfolio",
         re.compile(r"Monthly%20Portfolio-.*\.xlsx$", re.I)),
     Amc("mf_dsp", "MFDSP", "DSP Mutual Fund", "DSP", "https://www.dspim.com/about-us/mandatory-disclosure/portfolio-disclosures",
-        re.compile(r"/monthend-portfolios?[-_][^/]*\.zip$", re.I), mode="zip"),
+        re.compile(r"/(dsp-)?monthend-portfolios?[-_][^/]*\.zip$", re.I), mode="zip"),  # renamed 'dsp-monthend-portfolio-as-on-...' from Aug 2026
     Amc("mf_union", "MFUNION", "Union Mutual Fund", "Union", "https://www.unionmf.com/about-us/downloads/monthly-portfolio",
         re.compile(r"/monthly-portfolio-report-union-[^/?]*\.xlsx?(\?[^/]*)?$", re.I), mode="per_scheme"),
 ]

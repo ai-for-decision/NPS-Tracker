@@ -28,7 +28,9 @@ def _f(x: Decimal | None, dp: int = 4):
 
 
 def in_universe(scheme_key: str, universe: str) -> bool:
-    """'nps' = pension-fund schemes; 'mf' = mutual-fund demo schemes (manager ids start with 'MF')."""
+    """'nps' = pension-fund schemes; 'mf' = mutual funds (manager ids start with 'MF'); 'all' = both."""
+    if universe == "all":
+        return True
     is_mf = scheme_key.startswith("MF")
     return is_mf if universe == "mf" else not is_mf
 
@@ -61,7 +63,7 @@ def router(db_dep) -> APIRouter:
     r = APIRouter(prefix="/api")
 
     @r.get("/analytics")
-    def analytics(month: date | None = None, universe: str = "nps", schemes: str = "", db: DB = Depends(db_dep)):
+    def analytics(month: date | None = None, universe: str = "nps", schemes: str = "", pairs: bool = True, db: DB = Depends(db_dep)):
         t = db.t
         with db.engine.connect() as c:
             available = sorted({x.scheme_key for x in c.execute(sa.select(t.scheme_month.c.scheme_key)).all()
@@ -99,7 +101,7 @@ def router(db_dep) -> APIRouter:
                         "as_of": _d(sm.as_of), "aum": sm.aum_paise / 100, "holdings": mt["holdings"], "top10_w": _f(mt["top10_w"]),
                         "hhi": _f(mt["hhi"], 1), "cash_w": _f(mt["cash_w"]), "turnover": _f(mt["turnover"]),
                         "cap_mix": {k: _f(v) for k, v in mix.items()}})
-        keys = sorted(sms)
+        keys = sorted(sms) if pairs else []  # the all-funds metrics view needs no pairwise matrix
         matrix = []
         for i, a in enumerate(keys):
             for b in keys[i + 1:]:
@@ -119,10 +121,41 @@ def router(db_dep) -> APIRouter:
             if a not in sms or b not in sms:
                 raise HTTPException(404, "both schemes must be loaded for this month (same-month rule)")
         ov = overlap(hs[a], hs[b])
+        sec_w = lambda hs_: sum((h.w for h in hs_ if is_security(h)), Decimal(0))
         conv = lambda rows: [{k: (_f(v) if isinstance(v, Decimal) else v) for k, v in r.items()} for r in rows]
         return {"a": a, "b": b, "month": month, "overlap_w": _f(ov["overlap_w"], 2), "common": ov["common"],
                 "only_a": ov["only_a"], "only_b": ov["only_b"], "jaccard": _f(ov["jaccard"], 3),
+                # how much of each fund sits in the shared names (its own weights), and its total in securities
+                "a_common_w": _f(sum((r["w_a"] for r in ov["common_rows"]), Decimal(0)), 2),
+                "b_common_w": _f(sum((r["w_b"] for r in ov["common_rows"]), Decimal(0)), 2),
+                "a_sec_w": _f(sec_w(hs[a]), 2), "b_sec_w": _f(sec_w(hs[b]), 2),
                 "common_rows": conv(ov["common_rows"]), "only_a_rows": conv(ov["only_a_rows"][:25]),
                 "only_b_rows": conv(ov["only_b_rows"][:25])}
+
+    @r.get("/overlap/similar")
+    def similar(scheme: str, month: date | None = None, universe: str = "all", db: DB = Depends(db_dep)):
+        """Every fund loaded in the same month, ranked by overlap with `scheme` (C7: one month for all)."""
+        t = db.t
+        with db.engine.connect() as c:
+            months = sorted(_d(x.month) for x in c.execute(
+                sa.select(t.scheme_month.c.month).where(t.scheme_month.c.scheme_key == scheme)))
+            if not months:
+                raise HTTPException(404, "scheme not loaded")
+            month = month if month in months else months[-1]
+            sms, hs = _load(c, t, month, schemes=None, universe=universe)
+            if scheme not in sms:  # target outside the chosen universe: still compare it
+                s2, h2 = _load(c, t, month, {scheme})
+                sms.update(s2)
+                hs.update(h2)
+        target = hs[scheme]
+        rows = []
+        for k in sms:
+            if k == scheme:
+                continue
+            ov = overlap(target, hs[k])
+            rows.append({"scheme": k, "overlap_w": _f(ov["overlap_w"], 2), "common": ov["common"], "jaccard": _f(ov["jaccard"], 3),
+                         "target_in_common_w": _f(sum((r["w_a"] for r in ov["common_rows"]), Decimal(0)), 2)})
+        rows.sort(key=lambda r: (-r["overlap_w"], r["scheme"]))
+        return {"scheme": scheme, "month": month, "months": months, "universe": universe, "compared": len(rows), "rows": rows}
 
     return r

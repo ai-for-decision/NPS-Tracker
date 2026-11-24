@@ -196,7 +196,25 @@ def run(db: DB, client: PoliteClient, months: int = 6, only: set[str] | None = N
                     raw_store.quarantine(db, a.key, stored.raw_file_id, f"layout ({r.family}): {e}"[:500])
                     summary.quarantined.append(f"{a.short} {r.family} {f.month or f.title}: layout: {e}"[:300])
     out.update(mf_loaded=summary.loaded, quarantined=summary.quarantined, mf_skipped=len(summary.skipped))
+    out["errors"] += stale_amcs(db, {r.amc.manager_id for r in refs if r.amc.mode != "inbox"})
     return out
+
+
+def stale_amcs(db: DB, manager_ids: set[str]) -> list[str]:
+    """An AMC whose newest loaded month trails the others by more than a month: its link pattern has probably
+    changed (DSP renamed its zips in Aug 2026 and older files kept matching, so nothing failed loudly)."""
+    t = db.t
+    with db.engine.connect() as c:
+        rows = c.execute(sa.select(t.scheme.c.pfm_id, sa.func.max(t.scheme_month.c.month).label("m"))
+                         .join(t.scheme, t.scheme.c.scheme_key == t.scheme_month.c.scheme_key)
+                         .where(t.scheme.c.pfm_id.in_(list(manager_ids))).group_by(t.scheme.c.pfm_id)).all()
+    newest = {r.pfm_id: (r.m if isinstance(r.m, date) else date.fromisoformat(str(r.m))) for r in rows}
+    if not newest:
+        return []
+    top = max(newest.values())
+    idx = lambda d: d.year * 12 + d.month
+    return [f"{pid}: newest portfolio is {m:%b %Y} while other fund houses have {top:%b %Y} - check the site's file names"
+            for pid, m in sorted(newest.items()) if idx(top) - idx(m) > 1]
 
 
 def launched_after(db: DB, r: mf.SchemeRef, month: date) -> bool:

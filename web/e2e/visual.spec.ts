@@ -6,7 +6,9 @@ const PAGES = [
   ["tracker-wide", `/tracker?scheme=${encodeURIComponent(LIC)}`],
   ["tracker-compact", `/tracker?scheme=${encodeURIComponent(LIC)}&view=compact`],
   ["moves", "/moves"],
-  ["analytics", "/analytics"],
+  ["analytics", "/analytics?v=metrics"],
+  ["overlap-compare", "/analytics?f=MFPPFAS%3AParag+Parikh+Flexi+Cap+Fund%2CMFUTI%3AFlexi+Cap+Fund%2CMFSBI%3AFlexicap+Fund%2CMFDSP%3AFlexi+Cap+Fund"],
+  ["overlap-similar", "/analytics?v=similar&s=MFNIPPON%3ASmall+Cap+Fund"],
   ["company", "/company?id=2"],
   ["portfolio", "/portfolio"],
 ] as const;
