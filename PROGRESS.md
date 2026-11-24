@@ -155,3 +155,4 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - API: `/api/overlap/similar`, pair shares (`a_common_w` ...), `universe=all`, `pairs=false` for the metrics view.
 - Found while testing: DSP renamed its monthly zips in Aug 2026, so DSP had stopped at July without any error. Pattern widened (now through Oct) and a new check reports any fund house whose newest month trails the others by more than a month.
 - Tests: 219 Python, 59 Playwright (new overlap flows; screenshots light + dark).
+- **Missing fund houses made visible (24 Nov):** the fund picker lists the 7 fund houses we may not fetch (Axis, Kotak, Canara Robeco, ICICI, Bandhan, Bajaj Finserv, Trust) as "no data yet", with each fund, the plain reason and a link to the download page (`/api/mf/pending`). Fund houses sort case-insensitively ('quant' sat below 'Union'). 220 Python, 60 Playwright tests pass.

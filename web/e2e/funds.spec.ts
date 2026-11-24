@@ -47,3 +47,21 @@ test.describe("Fund picker (NPS + mutual funds by category and fund house)", () 
     expect(errors).toEqual([]);
   });
 });
+
+test("fund houses without data are shown, with the reason and a download link; quant sorts among the Qs", async ({ page, errors }) => {
+  await page.goto("/analytics?v=similar");
+  await page.getByLabel("Fund to match").click();
+  const panel = page.getByTestId("fund-picker-panel");
+  await panel.getByRole("tab", { name: "Mutual funds" }).click();
+  const houses = await panel.getByLabel("Fund house").locator("option").allInnerTexts();
+  const names = houses.slice(1).map((h) => h.replace(/ \(no data yet\)$/, ""));
+  const loaded = names.filter((_, i) => !houses[i + 1].endsWith("(no data yet)"));
+  expect(loaded.indexOf("quant")).toBe(loaded.indexOf("Quantum") - 1);  // case-insensitive order
+  expect(houses).toContain("Axis (no data yet)");
+  await panel.getByLabel("Fund house").selectOption("Axis");
+  const w = panel.getByTestId("waiting-house");
+  await expect(w).toHaveCount(1);
+  await expect(w).toContainText("robots.txt");
+  await expect(w.getByRole("link", { name: /Download page/ })).toHaveAttribute("href", /axismf\.com/);
+  expect(errors).toEqual([]);
+});

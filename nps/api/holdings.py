@@ -97,6 +97,30 @@ def router(db_dep) -> APIRouter:
                         "display_name": (m.display_name if m and m.display_name else None), **v})
         return sorted(res, key=lambda x: (x["pf"], x["family"]))
 
+    @r.get("/mf/pending")
+    def mf_pending(db: DB = Depends(db_dep)):
+        """Fund houses we may not fetch (robots.txt, tokens, encryption): their funds, why, and where to download."""
+        from nps.sources import mf
+
+        t = db.t
+        with db.engine.connect() as c:
+            loaded = {x for (x,) in c.execute(sa.select(t.scheme_month.c.scheme_key).distinct())}
+            funds = c.execute(sa.select(t.scheme.c.scheme_key, t.scheme.c.pfm_id, t.scheme.c.category, t.scheme.c.display_name)
+                              .where(t.scheme.c.scheme_key.like("MF%"))).all()
+        out = []
+        for a in mf.ADAPTERS:
+            if a.mode != "inbox":
+                continue
+            fs = [{"scheme": f.scheme_key, "name": f.display_name, "category": f.category, "loaded": f.scheme_key in loaded}
+                  for f in funds if f.pfm_id == a.manager_id]
+            n = a.notes.lower()
+            why = ("the site's robots.txt asks automated tools not to download these files" if "robots" in n
+                   else "the site's file list needs a login token or encrypted requests" if ("token" in n or "key" in n or "encrypt" in n)
+                   else a.notes)
+            out.append({"amc": a.short, "page": a.page, "why": why, "detail": a.notes, "funds": sorted(fs, key=lambda x: x["name"] or ""),
+                        "waiting": sum(1 for f in fs if not f["loaded"])})
+        return {"inbox": str(config.INBOX_DIR), "houses": out}
+
     @r.get("/tracker")
     def tracker(scheme: str, months: int = 4, month: date | None = None, db: DB = Depends(db_dep)):
         t = db.t

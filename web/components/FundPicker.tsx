@@ -46,6 +46,18 @@ export function useFunds(): FundInfo[] {
   return funds;
 }
 
+export interface PendingHouse { amc: string; page: string; why: string; waiting: number; funds: { scheme: string; name: string | null; category: string | null; loaded: boolean }[] }
+let pendingCache: Promise<{ inbox: string; houses: PendingHouse[] }> | null = null;
+/** Fund houses we may not fetch automatically: shown, with the reason and where to download, never hidden. */
+export function usePending() {
+  const [d, setD] = useState<{ inbox: string; houses: PendingHouse[] } | null>(null);
+  useEffect(() => {
+    pendingCache = pendingCache ?? fetch("/api/mf/pending").then((r) => r.json());
+    pendingCache.then(setD).catch(() => { pendingCache = null; });
+  }, []);
+  return d;
+}
+
 export const fundLabel = (f: FundInfo | undefined, key = "") =>
   f ? (f.universe === "mf" ? `${f.pf} ${f.family}` : `${f.pf} · ${f.family}`) : key;
 
@@ -66,6 +78,7 @@ type Props = {
 export function FundPicker(props: Props) {
   const { label, allowed, universe = "all", disabledKeys = [], placeholder = "Choose a fund…", testId } = props;
   const all = useFunds();
+  const pending = usePending();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [cats, setCats] = useState<Set<string>>(new Set());
@@ -88,13 +101,21 @@ export function FundPicker(props: Props) {
     pool.forEach((f) => m.set(f.category, (m.get(f.category) ?? 0) + 1));
     return m;
   }, [pool]);
-  const amcs = useMemo(() => [...new Set(pool.filter((f) => !cats.size || cats.has(f.category)).map((f) => f.pf))].sort(), [pool, cats]);
+  const amcs = useMemo(() => [...new Set(pool.filter((f) => !cats.size || cats.has(f.category)).map((f) => f.pf))].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" })), [pool, cats]);
   const shown = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return pool.filter((f) => (!cats.size || cats.has(f.category)) && (!amc || f.pf === amc) &&
       words.every((w) => `${f.pf} ${f.family} ${f.display_name ?? ""} ${CAT_TITLE[f.category] ?? f.category}`.toLowerCase().includes(w)))
       .sort((a, b) => a.pf.localeCompare(b.pf) || a.family.localeCompare(b.family));
   }, [pool, cats, amc, q]);
+  const waiting = useMemo(() => {
+    if (uni !== "mf" || !pending) return [];
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return pending.houses.filter((h) => h.waiting > 0 && (!amc || amc === h.amc)).map((h) => ({
+      ...h, funds: h.funds.filter((f) => !f.loaded && (!cats.size || (f.category && cats.has(f.category))) &&
+        words.every((w) => `${h.amc} ${f.name ?? ""}`.toLowerCase().includes(w))),
+    })).filter((h) => h.funds.length > 0);
+  }, [uni, pending, q, amc, cats]);
   const groups = useMemo(() => {
     const g = new Map<string, FundInfo[]>();
     shown.forEach((f) => g.set(f.pf, [...(g.get(f.pf) ?? []), f]));
@@ -156,6 +177,7 @@ export function FundPicker(props: Props) {
                 <select aria-label="Fund house" value={amc} onChange={(e) => setAmc(e.target.value)} className="input max-w-[11rem]">
                   <option value="">All fund houses ({amcs.length})</option>
                   {amcs.map((a) => <option key={a} value={a}>{a}</option>)}
+                  {(pending?.houses ?? []).filter((h) => h.waiting > 0 && !amcs.includes(h.amc)).map((h) => <option key={h.amc} value={h.amc}>{h.amc} (no data yet)</option>)}
                 </select>
               )}
             </div>
@@ -185,9 +207,25 @@ export function FundPicker(props: Props) {
                   })}
                 </div>
               ))}
-              {shown.length === 0 && <div className="text-muted text-sm px-1 py-3">No fund matches.</div>}
+              {shown.length === 0 && waiting.length === 0 && <div className="text-muted text-sm px-1 py-3">No fund matches.</div>}
+              {waiting.length > 0 && (
+                <div className="mt-2 pt-2 border-t border-line" data-testid="waiting-houses">
+                  <div className="text-[11px] uppercase tracking-wide text-subtle px-1.5 pb-1">Waiting for a downloaded file</div>
+                  {waiting.map((h) => (
+                    <div key={h.amc} className="px-1.5 py-1.5 rounded text-[12px]" data-testid="waiting-house">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-[13px]">{h.amc}</span>
+                        <span className="text-muted">{h.funds.length} fund{h.funds.length === 1 ? "" : "s"}</span>
+                        <a href={h.page} target="_blank" rel="noreferrer" className="ml-auto text-accent whitespace-nowrap">Download page ↗</a>
+                      </div>
+                      <div className="text-muted">{h.funds.map((f) => f.name).join(" · ")}</div>
+                      <div className="text-subtle">Not fetched automatically: {h.why}. Save the monthly portfolio file into “{pending?.inbox.split("/").pop()}” and it loads on its own.</div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="text-[11px] text-muted pt-1.5 border-t border-line mt-1">{shown.length} of {pool.length} funds · "mo" = months of portfolios loaded</div>
+            <div className="text-[11px] text-muted pt-1.5 border-t border-line mt-1">{shown.length} of {pool.length} funds{uni === "mf" && pending ? ` · ${pending.houses.reduce((n, h) => n + h.waiting, 0)} more waiting for a downloaded file` : ""} · "mo" = months loaded</div>
           </div>
         </FloatingPortal>
       )}

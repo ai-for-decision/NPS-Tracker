@@ -483,7 +483,7 @@ function MetricsView({ params, setParam }: ViewProps) {
     const f = by.get(s.scheme);
     return (!cats.size || (f && cats.has(f.category))) && (!house || f?.pf === house) && (!q || full(s.scheme).toLowerCase().includes(q.toLowerCase()));
   }), [data, by, cats, house, q, full]);
-  const houses = useMemo(() => [...new Set((data?.schemes ?? []).map((s) => by.get(s.scheme)?.pf).filter(Boolean) as string[])].sort(), [data, by]);
+  const houses = useMemo(() => [...new Set((data?.schemes ?? []).map((s) => by.get(s.scheme)?.pf).filter(Boolean) as string[])].sort((x, y) => x.localeCompare(y, undefined, { sensitivity: "base" })), [data, by]);
   const counts = useMemo(() => { const m = new Map<string, number>(); (data?.schemes ?? []).forEach((s) => { const c = by.get(s.scheme)?.category; if (c) m.set(c, (m.get(c) ?? 0) + 1); }); return m; }, [data, by]);
 
   return (

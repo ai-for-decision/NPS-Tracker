@@ -217,3 +217,16 @@ def test_stale_amc_is_reported(env):
                                                     portfolio_file_id=1))
     msg = mfjob.stale_amcs(db, {"PFM003", "PFM010"})
     assert len(msg) == 1 and msg[0].startswith("PFM010: newest portfolio is Jul 2026")
+
+
+def test_pending_fund_houses_are_listed_with_reason_and_page(env):
+    db, client = env
+    with db.engine.begin() as c:
+        c.execute(db.t.pension_fund.insert().values(pfm_id="MFAXIS", name="Axis Mutual Fund", short_name="Axis"))
+        c.execute(db.t.scheme.insert().values(scheme_key="MFAXIS:Small Cap Fund", pfm_id="MFAXIS", family="Small Cap Fund",
+                                              asset_class="E", category="Small", display_name="Axis Small Cap Fund"))
+    d = client.get("/api/mf/pending").json()
+    axis = next(h for h in d["houses"] if h["amc"] == "Axis")
+    assert axis["waiting"] == 1 and axis["funds"][0]["name"] == "Axis Small Cap Fund"
+    assert "robots.txt" in axis["why"] and axis["page"].startswith("https://www.axismf.com/")
+    assert {h["amc"] for h in d["houses"]} == {"Axis", "Kotak", "Canara Robeco", "ICICI Prudential", "Bandhan", "Bajaj Finserv", "Trust"}
