@@ -5,7 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Sparkline } from "./Sparkline";
 import { HoldingPopup } from "./HoldingPopup";
 import { Rule, RulesPanel, evalRules } from "./RulesPanel";
-import { BarList, Card, Empty, ErrorBox, HoverCard, HowTo, InfoTip, Menu, MultiSelect, PageHeader, Segmented, Stat, StatusBadge } from "./ui";
+import { BarList, Card, Caret, Empty, ErrorBox, HoverCard, HowTo, InfoTip, Menu, MultiSelect, PageHeader, Segmented, Stat, StatusBadge } from "./ui";
 import { count, monthLabel, pp, rupees, useNumMode } from "@/lib/money";
 import type { GlossaryKey } from "@/lib/glossary";
 
@@ -214,7 +214,7 @@ export default function Tracker() {
             </span>
           }>
             <div className="font-semibold mb-2">{data!.pf} · {monthLabel(m)} <span className="text-muted font-normal">(as on {st?.as_of})</span></div>
-            <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-1 num">
+            <div className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 num">
               <span className="text-muted">AUM</span><span>{rupees(st?.aum, mode)}</span>
               <span className="text-muted">Previous month</span><span>{st?.aum_prev ? rupees(st.aum_prev, mode) : "not loaded"}</span>
               <span className="text-muted inline-flex items-center gap-1">AUM change <InfoTip k="aumChange" /></span>
@@ -256,11 +256,12 @@ export default function Tracker() {
         </td>
         {view === "wide" ? (
           <>
-            {data!.months.map((m) => {
+            {data!.months.map((m, i) => {
               const cell = r.cells[m];
+              const prev = i > 0 ? r.cells[data!.months[i - 1]] : undefined;
               return (
-                <td key={m} className="num">
-                  {cell && cell.w ? <><div>{pp(cell.w, 2, false)}%</div><div className="text-[11px] text-muted">{count(cell.q, mode)}</div></> : <span className="text-subtle">—</span>}
+                <td key={m} className="num" data-testid="month-cell" data-q={cell && cell.w ? cell.q ?? "" : ""}>
+                  {cell && cell.w ? <><div>{pp(cell.w, 2, false)}%</div><div className="text-[11px] text-muted">{count(cell.q, mode)}{i > 0 && cell.q !== null && cell.q !== undefined && <Caret cur={cell.q} prev={prev && prev.w ? prev.q ?? 0 : 0} />}</div></> : <span className="text-subtle">—</span>}
                 </td>
               );
             })}

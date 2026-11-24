@@ -116,3 +116,9 @@
 ## 2026-11-24: Holding categories and the cap-mix popup
 - **Categories (fixed rules):** equity & preference → Equity; REIT/InvIT units → REIT / InvIT; fund units whose name has gold/silver → Gold & silver ETFs; liquid/overnight/money-market/T-bill → Liquid & overnight funds; other fund units → Equity ETFs & funds; TREPS/cash/NCA → Cash, TREPS & NCA. Used by the tracker's grouped view and the overlap page's mix (one function, `nps.api.holdings.category`).
 - **Cap-mix detail as labelled bars, not 3D:** the operator asked for a 3D view; CLAUDE.md §12 rules out 3D charts, and 3D distorts small slices (the very ones that were hard to see). The popup lists every slice with its own bar, % and ₹; the mini bar gives every non-zero slice a visible minimum width.
+
+## 2026-11-24: Company totals across months, look-through amounts, first-month status
+- **Like-for-like totals:** a company's total shares across all funds jump when a fund's file is missing one month (ICICI July) or arrives late (Kotak). The headline change uses only funds loaded in every month shown; the all-funds total is shown underneath with "n/m funds". Alternative (plain totals) rejected: it reports loading gaps as buying.
+- **Look-through holds your amounts fixed** across months, so month-to-month changes show what fund managers did (trading plus price drift), not your own contributions. Months used are those in which every chosen scheme is loaded (C7); skipped months are named.
+- **No previous month → status NA**, never NEW/HOLD: with nothing to compare, "new" would be a guess (rule 2).
+- **Carets** compare share counts (manager action), not value or weight (which move with prices). In the look-through, where shares mean nothing across funds, they compare % of your money.

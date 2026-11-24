@@ -1,4 +1,4 @@
-import { expect, test, LIC, KOTAK, rowsOf } from "./fixtures";
+import { expect, test, LIC, KOTAK, rowsOf, checkCarets } from "./fixtures";
 
 const url = (q: string) => `/tracker?scheme=${encodeURIComponent(LIC)}${q}`;
 const pct = (s: string) => parseFloat(s.replace(/[^0-9.\-]/g, ""));
@@ -96,6 +96,16 @@ test.describe("Holdings tracker", () => {
     await rowsOf(page).first().waitFor();
     await page.getByLabel("Find a holding").fill("HDFC BANK");
     await expect(rowsOf(page)).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe("Tracker carets", () => {
+  test("wide view: every ▲/▼ agrees with the share counts month to month", async ({ page, errors }) => {
+    await page.goto(url("&layout=flat"));
+    await rowsOf(page).first().waitFor();
+    const c = await checkCarets(rowsOf(page), true);
+    expect(c.up).toBeGreaterThan(3); // LIC adds to some holdings most months
     expect(errors).toEqual([]);
   });
 });

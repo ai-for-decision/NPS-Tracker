@@ -29,7 +29,7 @@ export const G = {
   },
   status: {
     title: "Status",
-    body: "NEW: not held last month (nor earlier). REENTRY: held before, not last month. ADD / TRIM: shares up / down by 5% or more. HOLD: shares changed less than 5%. EXIT: sold out. NA: cash-like lines without a share count. 'NEW (from negligible)': last month's position was under 0.05% of AUM or under 1% of today's shares, so a % change would mislead.",
+    body: "NEW: not held last month (nor earlier). REENTRY: held before, not last month. ADD / TRIM: shares up / down by 5% or more. HOLD: shares changed less than 5%. EXIT: sold out. NA: no comparison possible, either a cash-like line without a share count or the fund's previous month is not loaded (so we cannot say whether it is new). 'NEW (from negligible)': last month's position was under 0.05% of AUM or under 1% of today's shares, so a % change would mislead.",
   },
   monthsHeld: { title: "Months held", body: "Consecutive loaded months, ending this month, in which the fund held the stock." },
   overlap: {
@@ -74,6 +74,22 @@ export const G = {
   category: {
     title: "Categories",
     body: "Equity · REITs & InvITs · Equity ETFs & funds · Gold & silver ETFs (name contains gold/silver) · Liquid & overnight funds · Cash, TREPS & net current assets. Each category shows its subtotal; click a category row to collapse it.",
+  },
+  caret: {
+    title: "▲ ▼ carets",
+    body: "Green ▲ = more shares than in the previous month shown; red ▼ = fewer. No caret = unchanged. Hover a caret for the % change.",
+  },
+  likeForLike: {
+    title: "Like-for-like total",
+    body: "Adds up only the funds loaded in every month shown, so the month-to-month change is real buying or selling, not a fund's file appearing or missing. The plain total adds every fund loaded that month.",
+  },
+  lookthrough: {
+    title: "Look-through exposure",
+    body: "Your amount in each scheme × that scheme's weight in the company, added across schemes. Amounts are held fixed across months, so changes show what the fund managers did, not new money from you.",
+  },
+  overlapWarn: {
+    title: "Overlap between your schemes",
+    body: "When two of your schemes overlap by more than 50%, much of the money is buying the same companies twice, which adds little diversification.",
   },
   sameMonth: {
     title: "Same month only",

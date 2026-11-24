@@ -92,3 +92,11 @@ def test_no_previous_month_loaded():
 
 def test_prev_month():
     assert prev_month(date(2026, 1, 1)) == date(2025, 12, 1) and prev_month(OCT) == SEP
+
+
+def test_previous_month_not_loaded_is_never_called_new():
+    # first loaded month, or a gap: no comparison is possible, so status is NA, not NEW / HOLD
+    for held_before in (False, True):
+        r = change_row(K, cur(10, 500), None, held_before, D(0), None, None)
+        assert r["status"] == "NA" and r["notes"] == "previous month not loaded"
+        assert r["flow_paise"] is None

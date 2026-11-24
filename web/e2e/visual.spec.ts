@@ -7,6 +7,8 @@ const PAGES = [
   ["tracker-compact", `/tracker?scheme=${encodeURIComponent(LIC)}&view=compact`],
   ["moves", "/moves"],
   ["analytics", "/analytics"],
+  ["company", "/company?id=2"],
+  ["portfolio", "/portfolio"],
 ] as const;
 
 for (const theme of ["light", "dark"] as const) {
@@ -14,6 +16,7 @@ for (const theme of ["light", "dark"] as const) {
     test(`${name} renders in ${theme} mode`, async ({ page, errors }) => {
       await page.addInitScript((t) => localStorage.setItem("theme", t), theme);
       await page.goto(path);
+      if (name === "portfolio") await page.getByRole("button", { name: "Try an example" }).click();
       await page.locator("table").first().waitFor();
       await expect(page.locator("html")).toHaveClass(theme === "dark" ? /dark/ : /^(?!.*dark)/);
       // body text must contrast with the page background in both themes

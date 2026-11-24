@@ -174,7 +174,7 @@ const STATUS_TONE: Record<string, string> = {
 export function StatusBadge({ status, negligible, estimated }: { status: string; negligible?: boolean; estimated?: boolean }) {
   const label = negligible && status === "ADD" ? "NEW*" : status;
   return (
-    <span title={negligible && status === "ADD" ? "NEW (from a negligible base)" : estimated ? "valued at last month's price" : undefined}
+    <span title={negligible && status === "ADD" ? "NEW (from a negligible base)" : estimated ? "valued at last month's price" : status === "NA" ? "no comparison: no share count, or previous month not loaded" : undefined}
       className={`inline-flex items-center h-5 px-1.5 rounded text-[11px] font-semibold tracking-wide ${STATUS_TONE[status] ?? "bg-panel text-muted"}`}>
       {label}{estimated ? " ~" : ""}
     </span>
@@ -258,7 +258,7 @@ export function BarList({ items, unit = "%", valueLabel }: {
   return (
     <div className="space-y-1.5">
       {items.map((i) => (
-        <div key={i.label} className="grid grid-cols-[1fr,auto] gap-x-3 items-center">
+        <div key={i.label} className="grid grid-cols-[1fr_auto] gap-x-3 items-center">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 text-[12px]">
               {i.color && <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: i.color }} />}
@@ -274,4 +274,13 @@ export function BarList({ items, unit = "%", valueLabel }: {
       ))}
     </div>
   );
+}
+
+/* ---------- ▲ / ▼ caret: change vs the previous month (shares unless stated) ---------- */
+export function Caret({ cur, prev, title }: { cur: number | null | undefined; prev: number | null | undefined; title?: string }) {
+  if (cur === null || cur === undefined || prev === null || prev === undefined || cur === prev) return null;
+  const up = cur > prev;
+  const pct = prev ? ((cur - prev) / prev) * 100 : null;
+  const tip = title ?? `${up ? "Up" : "Down"} vs previous month${pct !== null && Number.isFinite(pct) ? ` (${pct > 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}`;
+  return <span className={`ml-1 text-[10px] ${up ? "text-pos" : "text-neg"}`} title={tip} aria-label={tip} data-testid={up ? "caret-up" : "caret-down"}>{up ? "▲" : "▼"}</span>;
 }

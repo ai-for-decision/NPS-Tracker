@@ -13,7 +13,7 @@ For instrument i in scheme s, month t, previous calendar month t-1 (only if load
 - Minimum base (C4): w_{t-1} < 0.05% or q_{t-1} < 1% of q_t -> negligible_base, no Δq % shown.
 - Status (C5): NEW (not held last month nor ever before in loaded history), REENTRY (held in an
   earlier loaded month, not last month), EXIT (held last month, not now), ADD / TRIM (|Δq| >= 5%
-  of q_{t-1}), HOLD (|Δq| < 5%), NA (no quantity).
+  of q_{t-1}), HOLD (|Δq| < 5%), NA (no quantity, or previous month not loaded).
 - EXIT needs P_t for a stock no longer in the file: use the price implied by another loaded scheme
   holding it on the same statement date (price_source other_pf:<pf>); else P_{t-1}, marked estimated.
 """
@@ -75,8 +75,8 @@ def change_row(key, cur: Month, prev: Month | None, held_before: bool, r_p: Deci
                estimated=False, negligible_base=False, notes=None, dq_pct_e4=None, flow_paise=None,
                price_effect_paise=None, passive_w_e6=None, active_dw_e6=None)
     if prev is None:
-        out.update(status="NA" if not c or c.q is None else "NEW" if not held_before else "HOLD",
-                   notes="previous month not loaded")
+        # No previous month to compare with: we cannot know whether it is new, so never guess (rule 2).
+        out.update(status="NA", notes="previous month not loaded")
         if c and c.q:
             out["price_e4"] = _int(c.v / c.q, 10_000)
             out["price_source"] = "file"

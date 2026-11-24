@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { monthLabel, rupees, useNumMode } from "@/lib/money";
 import type { GlossaryKey } from "@/lib/glossary";
+import { MIX_COLOR, MIX_ORDER } from "@/lib/mix";
 import { BarList, Card, Empty, HoverCard, HowTo, InfoTip, MultiSelect, PageHeader, Segmented } from "@/components/ui";
 
 interface SchemeM {
@@ -21,13 +22,6 @@ interface Detail {
   only_a_rows: { name: string; w: number }[]; only_b_rows: { name: string; w: number }[];
 }
 
-const MIX_ORDER = ["Large Cap", "Mid Cap", "Small Cap", "Not in AMFI list", "REIT / InvIT", "Equity ETFs & funds",
-  "Gold & silver ETFs", "Liquid & overnight funds", "Cash & TREPS"];
-const MIX_COLOR: Record<string, string> = {
-  "Large Cap": "#2b59c3", "Mid Cap": "#2f9e6f", "Small Cap": "#e0a030", "Not in AMFI list": "#8e6cc9",
-  "REIT / InvIT": "#1aa1a6", "Equity ETFs & funds": "#5b7bd6", "Gold & silver ETFs": "#c9a227",
-  "Liquid & overnight funds": "#9aa6b6", "Cash & TREPS": "#c3cad4",
-};
 type MetricKey = "aum" | "holdings" | "top10_w" | "hhi" | "cash_w" | "turnover";
 
 function AnalyticsInner() {
@@ -151,7 +145,7 @@ function AnalyticsInner() {
               <span key={k} className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: MIX_COLOR[k] }} />{k}</span>))}</div>
           </Card>
 
-          <div className="grid xl:grid-cols-[auto,1fr] gap-4 items-start">
+          <div className="grid xl:grid-cols-[auto_1fr] gap-4 items-start">
             <Card title="Overlap" info="overlap">
               {keys.length < 2 ? <Empty>Choose at least two funds.</Empty> : (
                 <div className="overflow-x-auto">

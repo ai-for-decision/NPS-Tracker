@@ -14,6 +14,8 @@ const LINKS = [
   { href: "/tracker", label: "Holdings tracker" },
   { href: "/moves", label: "Biggest moves" },
   { href: "/analytics", label: "Overlap & metrics" },
+  { href: "/company", label: "Company holders" },
+  { href: "/portfolio", label: "My portfolio" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

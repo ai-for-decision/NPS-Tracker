@@ -39,6 +39,9 @@ def create_app(db_factory=db_dep) -> FastAPI:
     from nps.api.analytics import router as analytics_router
 
     app.include_router(analytics_router(db_factory))
+    from nps.api.exposure import router as exposure_router
+
+    app.include_router(exposure_router(db_factory, current_user))
 
     @app.get("/api/meta")
     def meta(db: DB = Depends(db_factory)):

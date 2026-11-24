@@ -17,7 +17,7 @@ export function rupees(v: number | null | undefined, mode: NumMode, signed = fal
   const a = Math.abs(v);
   let s: string;
   if (mode === "in") {
-    if (a >= 1e7) s = `${(a / 1e7).toFixed(2)} Cr`;
+    if (a >= 1e7) s = `${(a / 1e7).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Cr`;
     else if (a >= 1e5) s = `${(a / 1e5).toFixed(2)} L`;
     else s = a.toLocaleString("en-IN", { maximumFractionDigits: 0 });
   } else {
