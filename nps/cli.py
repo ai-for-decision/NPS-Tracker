@@ -82,8 +82,15 @@ def _compute(db) -> dict:
 
     from nps.compute import holding_change
 
+    from nps.jobs import sectors
+
     n = returns.recompute(db)
-    return {"return_rows": n, "holding_change_rows": holding_change.recompute(db)}
+    out = {"return_rows": n, "holding_change_rows": holding_change.recompute(db)}
+    try:  # sector reference data from MF disclosures already in the raw store (reads each file once)
+        out.update(sectors.refresh(db))
+    except Exception as e:  # never block the daily run; reported like any other error
+        out["sector_error"] = f"{type(e).__name__}: {e}"
+    return out
 
 
 PORTFOLIO_PFS = ["lic", "aditya_birla", "icici", "dsp", "axis"]  # reachable PFs (SBI/UTI/Kotak/HDFC blocked, Tata down)

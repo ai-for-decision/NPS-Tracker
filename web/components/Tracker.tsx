@@ -18,6 +18,7 @@ interface Change {
 }
 export interface TRow {
   instrument_id: number; name: string; isin: string | null; asset_type: string; group: string; industry: string | null;
+  sector: string; sector_basis: "index" | "industry" | null; sector_index: string | null; sector_index_as_of: string | null; sebi_industry: string | null;
   cells: Record<string, { w: number | null; q: number | null; v: number | null; status: string }>;
   change: Change | null; spark: { month: string; w: number | null }[];
 }
@@ -29,6 +30,7 @@ interface TData {
   scheme: string; pf: string; family: string; months: string[]; as_of: Record<string, string>; latest: string;
   rows: TRow[]; group_totals: Record<string, Record<string, { w: number; v: number }>>;
   grand: Record<string, { w: number; aum: number; as_of: string }>; month_stats: Record<string, MonthStat>; group_order: string[];
+  sector_totals: Record<string, Record<string, { w: number; v: number }>>; sector_order: string[]; sector_index_as_of: Record<string, string>;
 }
 interface SchemeInfo {
   scheme_key: string; pf: string; family: string; months: { month: string; as_of: string }[];
@@ -90,12 +92,15 @@ export default function Tracker() {
 
   const scheme = params.get("scheme") ?? "";
   const view = params.get("view") === "compact" ? "compact" : "wide";
-  const layout = params.get("layout") === "flat" ? "flat" : "grouped";
+  /** grouped = by category (asset type); sector = equity by Nifty sector; flat = one consolidated list */
+  const layout: "grouped" | "sector" | "flat" = params.get("layout") === "flat" ? "flat" : params.get("layout") === "sector" ? "sector" : "grouped";
   const nMonths = Number(params.get("m") ?? 4);
   const month = params.get("month") ?? "";
-  const sortRaw = params.get("sort") ?? "flow.desc";
+  const sortRaw = params.get("sort") ?? (data ? `m:${data.latest}.desc` : "flow.desc"); // default: latest month's weight, largest first
+  const defaultSort = data ? `m:${data.latest}.desc` : "";
   const [sortKey, sortDir] = sortRaw.split(".") as [string, "asc" | "desc"];
   const groupSel = useMemo(() => new Set((params.get("g") ?? "").split(",").filter(Boolean)), [params]);
+  const sectorSel = useMemo(() => new Set((params.get("sec") ?? "").split(",").filter(Boolean)), [params]);
   const statusSel = useMemo(() => new Set((params.get("st") ?? "").split(",").filter(Boolean)), [params]);
   const metricSel = useMemo(() => {
     const m = params.get("cols");
@@ -129,6 +134,14 @@ export default function Tracker() {
     data?.rows.forEach((r) => c.set(r.group, (c.get(r.group) ?? 0) + 1));
     return (data?.group_order ?? []).filter((g) => c.has(g)).map((g) => ({ value: g, label: g, count: c.get(g) }));
   }, [data]);
+  const sectorOpts = useMemo(() => {
+    const c = new Map<string, number>();
+    data?.rows.forEach((r) => c.set(r.sector, (c.get(r.sector) ?? 0) + 1));
+    return (data?.sector_order ?? []).filter((g) => c.has(g)).map((g) => ({ value: g, label: g, count: c.get(g) }));
+  }, [data]);
+  const groupOf = useCallback((r: TRow) => (layout === "sector" ? r.sector : r.group), [layout]);
+  const groupOrder = layout === "sector" ? data?.sector_order ?? [] : data?.group_order ?? [];
+  const groupTotals = layout === "sector" ? data?.sector_totals ?? {} : data?.group_totals ?? {};
   const statusOpts = useMemo(() => STATUSES.map((s) => ({
     value: s, label: s, count: data?.rows.filter((r) => (r.change?.status ?? "NA") === s).length ?? 0,
   })), [data]);
@@ -137,17 +150,18 @@ export default function Tracker() {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const out = data.rows.filter((r) =>
       (groupSel.size === 0 || groupSel.has(r.group)) &&
+      (sectorSel.size === 0 || sectorSel.has(r.sector)) &&
       (statusSel.size === 0 || statusSel.has(r.change?.status ?? "NA")) &&
       words.every((w) => `${r.name} ${r.isin ?? ""} ${r.industry ?? ""}`.toLowerCase().includes(w)));
     const dir = sortDir === "asc" ? 1 : -1;
-    const order = data.group_order;
+    const order = layout === "sector" ? data.sector_order : data.group_order;
     return out.sort((a, b) => {
-      if (layout === "grouped" && a.group !== b.group) return order.indexOf(a.group) - order.indexOf(b.group);
+      if (layout !== "flat" && groupOf(a) !== groupOf(b)) return order.indexOf(groupOf(a)) - order.indexOf(groupOf(b));
       const x = sortValue(a, sortKey), y = sortValue(b, sortKey);
       return (x < y ? -1 : x > y ? 1 : 0) * dir;
     });
-  }, [data, groupSel, statusSel, q, sortKey, sortDir, layout]);
-  const visibleRows = useMemo(() => (layout === "grouped" ? rows.filter((r) => !collapsed.has(r.group)) : rows), [rows, collapsed, layout]);
+  }, [data, groupSel, sectorSel, statusSel, q, sortKey, sortDir, layout, groupOf]);
+  const visibleRows = useMemo(() => (layout !== "flat" ? rows.filter((r) => !collapsed.has(groupOf(r))) : rows), [rows, collapsed, layout, groupOf]);
   const fired = useMemo(() => new Map(rows.map((r) => [r.instrument_id, evalRules(rules, r)])), [rows, rules]);
 
   useEffect(() => {
@@ -179,13 +193,14 @@ export default function Tracker() {
   const onSort = (key: string) => {
     if (key === "flow") {
       const next = sortKey === "flow" ? "buys.desc" : sortKey === "buys" ? "sells.desc" : "flow.desc";
-      setParam({ sort: next === "flow.desc" ? null : next });
+      setParam({ sort: next });
       return;
     }
     const next = sortKey === key ? (sortDir === "desc" ? "asc" : "desc") : key === "name" ? "asc" : "desc";
-    setParam({ sort: `${key}.${next}` });
+    setParam({ sort: `${key}.${next}` === defaultSort ? null : `${key}.${next}` });
   };
-  const flowSortLabel = sortKey === "flow" ? "largest trades" : sortKey === "buys" ? "biggest buys" : sortKey === "sells" ? "biggest sells" : null;
+  const flowSortLabel = sortKey === "flow" ? "largest trades" : sortKey === "buys" ? "biggest buys" : sortKey === "sells" ? "biggest sells"
+    : sortKey.startsWith("m:") ? `${monthLabel(sortKey.slice(2))} weight, ${sortDir === "desc" ? "largest" : "smallest"} first` : null;
   const Th = ({ k, children, info, left, sticky }: { k?: string; children: ReactNode; info?: GlossaryKey; left?: boolean; sticky?: boolean }) => {
     const on = k && (sortKey === k || (k === "flow" && (sortKey === "buys" || sortKey === "sells")));
     return (
@@ -247,11 +262,19 @@ export default function Tracker() {
       <tr key={r.instrument_id} data-idx={idx} data-testid="holding-row" onClick={() => setActive(idx)} className={idx === active ? "is-active" : ""}>
         <td className="sticky-col l" style={{ boxShadow: hits.length ? `inset 4px 0 0 ${hits[0].color}` : undefined }}
           title={hits.length ? `Rules: ${hits.map((h) => h.name).join(", ")}` : undefined}>
-          <div className={`max-w-[20rem] ${layout === "grouped" ? "pl-3" : ""}`}>
+          <div className={`max-w-[20rem] ${layout !== "flat" ? "pl-3" : ""}`}>
             <HoldingPopup scheme={data!.scheme} month={data!.latest} instrument={r.instrument_id} mode={mode}>
               <span className="font-medium hover:text-accent">{r.name}</span>
             </HoldingPopup>
-            <div className="text-[11px] text-muted truncate">{layout === "flat" ? `${r.group} · ` : ""}{r.industry ?? r.isin ?? ""}</div>
+            <div className="text-[11px] text-muted truncate">
+              {layout === "flat" ? `${r.group === "Equity" ? r.sector : r.group} · ` : ""}
+              {layout === "sector" && r.sector_basis
+                ? <span data-testid="sector-basis" title={r.sector_basis === "index"
+                    ? `Constituent of ${r.sector_index} per the holdings of an ETF / index fund tracking it, ${r.sector_index_as_of}`
+                    : `Not in a Nifty sector index list we hold; SEBI industry "${r.sebi_industry}" maps to ${r.sector}`}>
+                    {r.sector_basis === "index" ? <span className="text-accent">in {r.sector_index}</span> : <>by industry: {r.sebi_industry}</>}</span>
+                : (r.industry ?? r.isin ?? "")}
+            </div>
           </div>
         </td>
         {view === "wide" ? (
@@ -300,7 +323,10 @@ export default function Tracker() {
   };
 
   const groupHeader = (g: string, n: number) => {
-    const per = data!.group_totals[g] ?? {};
+    const per = groupTotals[g] ?? {};
+    const members = layout === "sector" ? rows.filter((r) => r.sector === g && r.sector_basis === "index").length : 0;
+    const isEquitySector = layout === "sector" && !data!.group_order.includes(g);
+    const haveList = Object.keys(data!.sector_index_as_of ?? {}).some((k) => k === g || (g === "Nifty Bank" && /Bank$/.test(k)));
     const isCollapsed = collapsed.has(g);
     const toggle = () => setCollapsed((s) => { const x = new Set(s); if (x.has(g)) x.delete(g); else x.add(g); return x; });
     return (
@@ -308,7 +334,11 @@ export default function Tracker() {
         <td className="sticky-col l" style={{ background: "var(--panel)" }}>
           <span className="inline-flex items-center gap-2 font-semibold">
             <span className="text-muted w-3">{isCollapsed ? "▸" : "▾"}</span>{g}
-            <span className="text-[11px] font-normal text-muted">{n} holding{n === 1 ? "" : "s"}</span>
+            <span className="text-[11px] font-normal text-muted">{n} holding{n === 1 ? "" : "s"}
+              {isEquitySector && g.startsWith("Nifty") && (haveList
+                ? <> · {members} in the index</>
+                : <span title="No ETF or index fund we read tracks this index, so its constituent list is not available; holdings are placed here by SEBI industry"> · by industry (index list not available)</span>)}
+              {isEquitySector && !g.startsWith("Nifty") && g !== "Sector not known" && <> · no Nifty sector index</>}</span>
           </span>
         </td>
         {view === "wide" ? (
@@ -329,9 +359,9 @@ export default function Tracker() {
   let idx = -1;
   const body: ReactNode[] = [];
   if (data) {
-    if (layout === "grouped") {
-      for (const g of data.group_order) {
-        const gr = rows.filter((r) => r.group === g);
+    if (layout !== "flat") {
+      for (const g of groupOrder) {
+        const gr = rows.filter((r) => groupOf(r) === g);
         if (!gr.length) continue;
         body.push(groupHeader(g, gr.length));
         if (!collapsed.has(g)) gr.forEach((r) => { idx += 1; body.push(renderRow(r, idx)); });
@@ -376,15 +406,17 @@ export default function Tracker() {
       )}
 
       <HowTo items={[{ k: "flow" }, { k: "absFlow" }, { k: "activeDw" }, { k: "category" }, { k: "navReturn" }, { k: "status" },
-        { title: "Sorting", body: "Click any column header to sort, including a month (by weight in that month). Click again to reverse. In 'By category' layout holdings sort within their category." },
+        { title: "Sorting", body: "Holdings start sorted by the latest month's weight, largest first. Click any column header to sort, including a month (by weight in that month). Click again to reverse. In 'By category' and 'By sector' layouts holdings sort within their group." },
+        { k: "sector" },
         { title: "Popups", body: "Hover a holding's name for every number behind it and the source file row; hover a month's AUM for that month's fund summary; hover a weight trend for each month's weight. Click to pin, Esc to close." }]} />
 
       <div className="card p-3 mb-3 flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a holding, ISIN or industry" aria-label="Find a holding" className="input w-60" />
         <MultiSelect label="Category" options={groupOpts} selected={groupSel} onChange={(s) => setParam({ g: [...s].join(",") || null })} searchable={false} />
+        <MultiSelect label="Sector" options={sectorOpts} selected={sectorSel} onChange={(s) => setParam({ sec: [...s].join(",") || null })} searchable />
         <MultiSelect label="Status" options={statusOpts} selected={statusSel} onChange={(s) => setParam({ st: [...s].join(",") || null })} searchable={false} />
         <Segmented label="Layout" value={layout} onChange={(v) => setParam({ layout: v === "grouped" ? null : v })}
-          options={[{ value: "grouped", label: "By category" }, { value: "flat", label: "Flat list" }]} />
+          options={[{ value: "flat", label: "Consolidated" }, { value: "grouped", label: "By category" }, { value: "sector", label: "By sector" }]} />
         <Segmented label="View" value={view} onChange={(v) => setParam({ view: v === "wide" ? null : v })}
           options={[{ value: "wide", label: "Months side by side" }, { value: "compact", label: "Latest changes" }]} />
         {view === "wide" ? (
@@ -404,8 +436,8 @@ export default function Tracker() {
             ))}
           </Menu>
         )}
-        {layout === "grouped" && data && (
-          <button className="text-[12px] text-accent" onClick={() => setCollapsed((s) => (s.size ? new Set() : new Set(data.group_order)))}>
+        {layout !== "flat" && data && (
+          <button className="text-[12px] text-accent" onClick={() => setCollapsed((s) => (s.size ? new Set() : new Set(groupOrder)))}>
             {collapsed.size ? "Expand all" : "Collapse all"}</button>
         )}
         <span className="ml-auto text-[13px] text-muted">

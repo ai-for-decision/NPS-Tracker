@@ -11,7 +11,8 @@ interface Cell { q: number | null; q_prev: number | null; v: number; w: number; 
 interface Holder { scheme: string; pf: string; family: string; cells: Record<string, Cell>; in_every_month: boolean }
 interface Tot { shares: number; value: number; holders: number; buyers?: number; sellers?: number; net_flow?: number; schemes_loaded?: number; price?: number | null; schemes?: number }
 interface Company {
-  instrument: { id: number; name: string; isin: string; industry: string | null; category: string; cap_class: string | null; cap_list_period: string | null };
+  instrument: { id: number; name: string; isin: string; industry: string | null; category: string; cap_class: string | null; cap_list_period: string | null;
+    sector?: string; sector_basis?: "index" | "industry" | null; sector_index?: string | null; sector_index_as_of?: string | null; sebi_industry?: string | null };
   months: string[]; latest: string | null; totals: Record<string, Tot>; like_for_like: Record<string, Tot>; common_schemes: string[]; schemes: Holder[];
 }
 
@@ -135,6 +136,14 @@ function CompanyInner() {
             <div className="text-[18px] font-semibold" data-testid="company-name">{data.instrument.name}</div>
             <div className="text-[13px] text-muted">{data.instrument.isin} · {data.instrument.industry ?? data.instrument.category}
               {data.instrument.cap_class && <> · {data.instrument.cap_class} (AMFI, six months to {data.instrument.cap_list_period})</>}</div>
+            {data.instrument.sector && (
+              <div className="text-[13px] mt-1 flex items-center gap-1.5" data-testid="company-sector">
+                <span className="font-medium">{data.instrument.sector}</span>
+                <span className="text-muted">{data.instrument.sector_basis === "index"
+                  ? `· constituent of ${data.instrument.sector_index} (ETF holdings, ${data.instrument.sector_index_as_of})`
+                  : data.instrument.sector_basis === "industry" ? `· from SEBI industry "${data.instrument.sebi_industry}"` : "· no disclosure yet"}</span>
+                <InfoTip k="sector" />
+              </div>)}
           </div>
           <div className="flex flex-wrap gap-3">
             <Stat label="Funds holding" value={tl?.holders ?? 0} sub={`of ${tl?.schemes_loaded ?? 0} loaded for ${latest ? monthLabel(latest) : "—"}`} />

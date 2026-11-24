@@ -109,3 +109,94 @@ test.describe("Tracker carets", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe("Tracker default sort and sector layout", () => {
+  /** Walk the table body in order: which group header each holding sits under. */
+  const grouped = (page: import("@playwright/test").Page) => page.locator("table.dt tbody tr").evaluateAll((trs) => {
+    const out: { group: string; name: string; basis: string; w: number }[] = [];
+    let g = "";
+    for (const tr of trs) {
+      if (tr.getAttribute("data-testid") === "group-row") { g = (tr.querySelector("td")?.innerText ?? "").replace(/^[▾▸]\s*/, "").split("\n")[0].trim(); continue; }
+      if (tr.getAttribute("data-testid") !== "holding-row") continue;
+      const cells = tr.querySelectorAll("td[data-testid=month-cell]");
+      const last = cells[cells.length - 1] as HTMLElement | undefined;
+      out.push({ group: g, name: (tr.querySelector("td") as HTMLElement).innerText, basis: tr.querySelector("[data-testid=sector-basis]")?.textContent ?? "",
+                 w: last ? parseFloat(last.innerText.split("\n")[0]) || 0 : 0 });
+    }
+    return out;
+  });
+
+  test("opens sorted by the latest month's weight, largest first", async ({ page, errors }) => {
+    await page.goto(url("&layout=flat"));
+    await rowsOf(page).first().waitFor();
+    expect(new URL(page.url()).searchParams.get("sort")).toBeNull();
+    await expect(page.getByText(/weight, largest first/)).toBeVisible();
+    const w = (await grouped(page)).map((r) => r.w);
+    expect(w.length).toBeGreaterThan(50);
+    expect(w[0]).toBeGreaterThan(3);
+    for (let i = 1; i < w.length; i++) expect(w[i]).toBeLessThanOrEqual(w[i - 1]);
+    // clicking the latest month reverses; clicking again returns to the default (and drops the URL param)
+    const latest = page.locator("th[data-testid^=month-head-]").last();
+    await latest.locator("div").first().click();
+    await expect(page).toHaveURL(/sort=m%3A.*\.asc/);
+    await latest.locator("div").first().click();
+    await expect(page).not.toHaveURL(/sort=/);
+    expect(errors).toEqual([]);
+  });
+
+  test("by sector: Kotak and Axis under Nifty Bank, Hindustan Unilever under Nifty FMCG, basis shown", async ({ page, errors }) => {
+    await page.goto(url("&layout=sector"));
+    await rowsOf(page).first().waitFor();
+    const rows = await grouped(page);
+    const find = (re: RegExp) => rows.find((r) => re.test(r.name));
+    expect(find(/KOTAK MAHINDRA BANK/i)?.group).toBe("Nifty Bank");
+    expect(find(/AXIS BANK/i)?.group).toBe("Nifty Bank");
+    expect(find(/KOTAK MAHINDRA BANK/i)?.basis).toMatch(/^in Nifty (Private )?Bank/);
+    expect(find(/HINDUSTAN UNILEVER/i)?.group).toBe("Nifty FMCG");
+    expect(find(/HINDUSTAN UNILEVER/i)?.basis).toBe("by industry: Diversified FMCG");
+    expect(find(/INFOSYS/i)?.group).toBe("Nifty IT");
+    // non-equity lines keep their own groups
+    expect(rows.filter((r) => /TREPS/i.test(r.name)).every((r) => r.group === "Cash, TREPS & NCA")).toBeTruthy();
+    // within each sector, holdings run largest first (latest month)
+    const bySector = new Map<string, number[]>();
+    rows.forEach((r) => bySector.set(r.group, [...(bySector.get(r.group) ?? []), r.w]));
+    for (const [, ws] of bySector) for (let i = 1; i < ws.length; i++) expect(ws[i]).toBeLessThanOrEqual(ws[i - 1]);
+    expect(bySector.size).toBeGreaterThan(10);
+    await expect(page.locator("tr[data-testid=group-row]", { hasText: "Nifty Bank" })).toContainText("in the index");
+    await expect(page.locator("tr[data-testid=group-row]", { hasText: "Capital Goods" })).toContainText("no Nifty sector index");
+    await expect(page.locator("tr[data-testid=group-row]", { hasText: "Nifty FMCG" })).toContainText("index list not available");
+    await expect(page.getByTestId("grand-total")).toContainText("✓");
+    expect(errors).toEqual([]);
+  });
+
+  test("sector subtotals add up to the fund total", async ({ page, request, errors }) => {
+    await page.goto(url("&layout=sector"));
+    await rowsOf(page).first().waitFor();
+    const t = await (await request.get(`/api/tracker?scheme=${encodeURIComponent(LIC)}&months=4`)).json();
+    const m = t.latest;
+    const sum = Object.values(t.sector_totals as Record<string, Record<string, { w: number }>>).reduce((a, v) => a + (v[m]?.w ?? 0), 0);
+    expect(sum).toBeCloseTo(t.grand[m].w, 4);
+    const subs = await page.locator("tr[data-testid=group-row]").evaluateAll((trs) => trs.map((tr) => {
+      const tds = tr.querySelectorAll("td"); return parseFloat((tds[tds.length - 3] as HTMLElement).innerText);
+    }));
+    expect(subs.reduce((a, b) => a + b, 0)).toBeCloseTo(t.grand[m].w, 0);
+    expect(errors).toEqual([]);
+  });
+
+  test("sector filter keeps only that sector; layout switch has three options", async ({ page, errors }) => {
+    await page.goto(url(""));
+    await rowsOf(page).first().waitFor();
+    for (const l of ["Consolidated", "By category", "By sector"]) await expect(page.getByRole("button", { name: l, exact: true })).toBeVisible();
+    await page.getByRole("button", { name: /^Sector:/ }).click();
+    await page.getByRole("checkbox", { name: /Nifty Bank/ }).click();
+    await expect(page).toHaveURL(/sec=Nifty(\+|%20)Bank/);
+    await expect(page.getByRole("checkbox", { name: /Nifty Bank/ })).toBeChecked();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "By sector", exact: true }).click();
+    await expect(page).toHaveURL(/layout=sector/);
+    const rows = await grouped(page);
+    expect(rows.length).toBeGreaterThan(3);
+    expect(rows.every((r) => r.group === "Nifty Bank")).toBeTruthy();
+    expect(errors).toEqual([]);
+  });
+});

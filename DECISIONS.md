@@ -122,3 +122,11 @@
 - **Look-through holds your amounts fixed** across months, so month-to-month changes show what fund managers did (trading plus price drift), not your own contributions. Months used are those in which every chosen scheme is loaded (C7); skipped months are named.
 - **No previous month → status NA**, never NEW/HOLD: with nothing to compare, "new" would be a guess (rule 2).
 - **Carets** compare share counts (manager action), not value or weight (which move with prices). In the look-through, where shares mean nothing across funds, they compare % of your money.
+
+## 2026-11-24: Nifty sectors without NSE (operator asked for Nifty sector grouping)
+- **Problem:** niftyindices.com stalls and nseindia.com resets connections from our identified script; we do not disguise it (rule 7). See `sources/nse_indices.yaml`.
+- **Choice:** two sourced tiers, basis always shown. (1) *Index member*: the stock is in the month-end holdings of an ETF / index fund tracking that Nifty sector index (Nippon, Groww files we already fetch; SEBI makes them disclose fully). Newest month's list is used; Nifty PSU Bank and Private Bank roll into Nifty Bank; if in several, a fixed priority applies (Financial Services last). (2) *By industry*: otherwise SEBI's uniform industry from MF disclosures maps through one fixed table (`nps/compute/sectors.py`) to the Nifty sector covering it (Diversified FMCG → Nifty FMCG, Finance → Nifty Financial Services, Power → Nifty Energy…). Industries no Nifty sector index covers keep plain names (Capital Goods, Construction & Materials, Telecom, Consumer Services & Retail, Textiles, Transport & Services, Diversified & Others). (3) No disclosure → "Sector not known", never guessed.
+- **Why not the PF files' NIC codes:** spelled differently per fund and coarser; SEBI's MF list is uniform and maps cleanly. Coverage today: 100% of NPS and MF equity value.
+- **Caveat:** an ETF can briefly hold non-constituents (e.g. demerged shares — Nifty Metal ETF held 19 lines in May, 15 since). Only the newest list is used for grouping.
+- **Industry spellings** are compared case-blind ("Banks" = "BANKS"); 1 real disagreement across AMCs, resolved by majority, reported by the job.
+- **Tracker default sort:** latest month's weight, largest first (operator request). Layouts: Consolidated, By category, By sector.

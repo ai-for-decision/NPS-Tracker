@@ -1,0 +1,17 @@
+# Nifty sector index constituents. Recon 24 Nov 2026.
+source: NSE Indices (niftyindices.com) / NSE (nseindia.com)
+status: blocked_for_automation
+probes:
+  - url: https://www.niftyindices.com/robots.txt
+    result: connection accepted, no bytes for 20 s (timeout); same for /IndexConstituent/ind_niftybanklist.csv
+  - url: https://nsearchives.nseindia.com/content/indices/ind_niftybanklist.csv
+    result: HTTP/2 stream reset (INTERNAL_ERROR) for our identified User-Agent
+policy: not bypassed (CLAUDE.md rule 7); no browser disguise.
+replacement:
+  how: constituents read from the month-end holdings of ETFs / index funds that track each Nifty sector index
+       (SEBI requires full monthly portfolio disclosure); industries from the same MF files (SEBI uniform industry list).
+  files: MF monthly portfolio workbooks already fetched for the small-cap demo (Nippon India all-schemes, Groww all-schemes).
+  covered_indices: [Nifty Bank, Nifty PSU Bank, Nifty Private Bank, Nifty IT, Nifty Pharma, Nifty Auto, Nifty Realty, Nifty Metal, Nifty Chemicals]
+  not_covered: [Nifty FMCG, Nifty Financial Services, Nifty Healthcare, Nifty Oil & Gas, Nifty Energy, Nifty Media, Nifty Consumer Durables]
+  to_cover_more: add an AMC whose all-schemes file includes those ETFs (e.g. ICICI Prudential; its disclosure page
+                 redirected to archive.icicipruamc.com, which did not resolve on 24 Nov 2026).

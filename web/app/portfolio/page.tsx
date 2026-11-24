@@ -11,12 +11,13 @@ interface Item { scheme: string; amount: string }
 interface Saved { id: number; name: string; items: { scheme: string; amount: string }[] }
 interface LHolding {
   instrument_id: number; name: string; isin: string | null; industry: string | null; category: string; rupees: number; pct: number;
+  sector: string; sector_basis: "index" | "industry" | null; sector_index?: string | null;
   by_scheme: { scheme: string; pf: string; rupees: number }[]; history: { month: string; rupees: number; pct: number }[];
 }
 interface LT {
   months: string[]; latest?: string; total?: number; note?: string; loaded_months?: Record<string, string[]>;
   schemes?: { scheme: string; pf: string; family: string; amount: number; share: number }[];
-  holdings?: LHolding[]; mix?: Record<string, number>; cap_list_period?: string | null;
+  holdings?: LHolding[]; mix?: Record<string, number>; sector_mix?: Record<string, number>; cap_list_period?: string | null;
   concentration?: { top10: number; hhi: number; companies: number };
   overlaps?: { a: string; b: string; a_pf: string; b_pf: string; overlap_w: number; common: number }[];
 }
@@ -180,11 +181,16 @@ export default function PortfolioPage() {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-4 items-start">
+            <Card title="By sector" info="sector">
+              <div data-testid="sector-mix"><BarList items={Object.entries(res.sector_mix ?? {}).filter(([, v]) => v !== 0)
+                .map(([k, v]) => ({ label: k, value: v, sub: rupees(((res.total ?? 0) * v) / 100, mode) }))} /></div>
+              <div className="text-[11px] text-muted mt-3">Stocks by Nifty sector; other lines (REITs, ETFs, cash) as their own groups.</div>
+            </Card>
             <Card title="What your money is in" info="capMix">
               <BarList items={mixItems} />
               <div className="text-[11px] text-muted mt-3">Market-cap classes from AMFI&apos;s list for the six months to {res.cap_list_period ?? "—"}. Weights from each fund&apos;s {monthLabel(res.latest!)} portfolio.</div>
             </Card>
-            <Card title="Overlap between your schemes" info="overlapWarn" pad={false}>
+            <Card title="Overlap between your schemes" info="overlapWarn" pad={false} className="lg:col-span-2">
               {warn.length > 0 && <div className="px-4 py-2 text-[13px] bg-warn-soft border-b border-line" data-testid="overlap-warning">
                 ⚠ {warn.length} pair{warn.length === 1 ? "" : "s"} share {OVERLAP_WARN}% or more of their portfolios. Holding both adds little diversification.</div>}
               <table className="dt">
@@ -209,7 +215,7 @@ export default function PortfolioPage() {
               <table className="dt" data-testid="lt-table">
                 <thead>
                   <tr>
-                    <th>#</th>{th("name", "Company", "l")}<th className="l">Category</th>
+                    <th>#</th>{th("name", "Company", "l")}<th className="l"><span className="inline-flex items-center gap-1">Sector <InfoTip k="sector" /></span></th>
                     {th("rupees", <>Your ₹ <InfoTip k="lookthrough" /></>)}
                     <th>% of you</th>{th("funds", "Via")}
                     {ms.map((m) => th(`m:${m}`, <>{monthLabel(m)}<div className="text-subtle font-normal text-[11px]">% of you</div></>))}
@@ -224,7 +230,7 @@ export default function PortfolioPage() {
                         <td className="num text-muted">{n + 1}</td>
                         <td className="l">{h.isin ? <Link className="font-medium hover:text-accent" href={`/company?id=${h.instrument_id}`}>{h.name}</Link> : <span className="font-medium">{h.name}</span>}
                           <div className="text-[11px] text-muted">{h.industry ?? h.isin ?? ""}</div></td>
-                        <td className="l text-muted text-[12px]">{h.category}</td>
+                        <td className="l text-muted text-[12px]">{h.category === "Equity" ? <>{h.sector}{h.sector_basis === "index" && <span className="text-accent" title={`constituent of ${h.sector_index}`}> ●</span>}</> : h.category}</td>
                         <td className="num font-medium">{rupees(h.rupees, mode)}</td>
                         <td className="num">{pp(h.pct, 2, false)}%</td>
                         <td className="num">

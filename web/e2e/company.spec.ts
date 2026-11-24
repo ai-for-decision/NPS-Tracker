@@ -71,3 +71,13 @@ test.describe("Company holders", () => {
     expect(errors).toEqual([]);
   });
 });
+
+test("company header names its Nifty sector and how it was assigned", async ({ page, errors }) => {
+  await page.goto("/company");
+  await page.getByLabel("Search company").fill("kotak mahindra bank");
+  await expect(page.locator("#company-hits li").first()).toContainText("INE237A01036");
+  await page.getByLabel("Search company").press("Enter");
+  await expect(page.getByTestId("company-sector")).toContainText("Nifty Bank");
+  await expect(page.getByTestId("company-sector")).toContainText("constituent of Nifty");
+  expect(errors).toEqual([]);
+});

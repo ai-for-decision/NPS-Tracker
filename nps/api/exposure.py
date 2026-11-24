@@ -19,6 +19,7 @@ from nps.api.analytics import in_universe
 from nps.api.holdings import category
 from nps.compute.lookthrough import concentration, exposures
 from nps.compute.overlap import Holding, overlap
+from nps.compute.sectors import SectorBook
 from nps.db import DB
 from nps.sources.amfi_mcap import class_for_month
 
@@ -91,6 +92,7 @@ def router(db_dep, current_user) -> APIRouter:
                 sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
                 .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
             cap_period, caps = class_for_month(c, t, all_months[-1]) if all_months else (None, {})
+            sec = SectorBook(c, t).of(inst.isin).as_dict() if inst.asset_type in ("equity", "preference") else {}
         rows = [x for x in rows if in_universe(x.scheme_key, universe)]
         by_scheme: dict[str, dict] = {}
         totals = {mo.isoformat(): {"shares": 0.0, "value": 0.0, "holders": 0, "buyers": 0, "sellers": 0, "net_flow": 0.0,
@@ -136,7 +138,7 @@ def router(db_dep, current_user) -> APIRouter:
         return {
             "instrument": {"id": inst.instrument_id, "name": inst.name, "isin": inst.isin, "industry": inst.industry,
                            "category": category(inst.asset_type, inst.name),
-                           "cap_class": caps.get(inst.isin) if inst.isin else None, "cap_list_period": cap_period},
+                           "cap_class": caps.get(inst.isin) if inst.isin else None, "cap_list_period": cap_period, **sec},
             "universe": universe, "months": [mo.isoformat() for mo in all_months], "latest": latest,
             "totals": totals, "like_for_like": like, "common_schemes": sorted(common), "schemes": schemes,
         }
@@ -214,6 +216,7 @@ def router(db_dep, current_user) -> APIRouter:
                 sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
                 .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
             cap_period, caps = class_for_month(c, t, common[-1])
+            book = SectorBook(c, t)
         w: dict[date, dict[str, dict[int, Decimal]]] = defaultdict(lambda: defaultdict(dict))
         for x in rows:
             if x.w_e6:
@@ -224,9 +227,10 @@ def router(db_dep, current_user) -> APIRouter:
 
         def label(i):
             inst = insts.get(i)
+            cat = category(inst.asset_type, inst.name) if inst else "Unclassified"
+            sec = book.of(inst.isin).as_dict() if cat == "Equity" else {"sector": cat, "sector_basis": None}
             return {"instrument_id": i, "name": inst.name if inst else str(i), "isin": inst.isin if inst else None,
-                    "industry": inst.industry if inst else None,
-                    "category": category(inst.asset_type, inst.name) if inst else "Unclassified"}
+                    "industry": inst.industry if inst else None, "category": cat, **sec}
 
         holdings = []
         for i, e in sorted(ex.items(), key=lambda kv: -kv[1]["rupees"]):
@@ -246,6 +250,10 @@ def router(db_dep, current_user) -> APIRouter:
             elif cat == "Equity":
                 cat = caps.get(h["isin"] or "", "Not in AMFI list")
             mix[cat] += Decimal(str(h["pct"]))
+        sector_mix = defaultdict(Decimal)  # equity by Nifty sector; other lines by category (same buckets as the mix)
+        for h in holdings:
+            g = h["sector"] if h["category"] == "Equity" else ("Cash & TREPS" if not h["isin"] or h["category"] == "Cash, TREPS & NCA" else h["category"])
+            sector_mix[g] += Decimal(str(h["pct"]))
         sec_pcts = [Decimal(str(h["pct"])) for h in holdings if h["isin"]]
         conc = concentration(sec_pcts)
         pairs = []
@@ -261,7 +269,8 @@ def router(db_dep, current_user) -> APIRouter:
             "months": [mo.isoformat() for mo in common], "latest": latest.isoformat(), "total": _f(total, 2),
             "schemes": [{"scheme": s, "pf": (meta[s].short_name if s in meta else s), "family": meta[s].family if s in meta else "",
                          "amount": _f(a, 2), "share": _f(a / total * 100, 2)} for s, a in amounts.items()],
-            "holdings": holdings, "mix": {k: _f(v, 4) for k, v in mix.items()}, "cap_list_period": cap_period,
+            "holdings": holdings, "mix": {k: _f(v, 4) for k, v in mix.items()},
+            "sector_mix": {k: _f(v, 4) for k, v in sorted(sector_mix.items(), key=lambda kv: -kv[1])}, "cap_list_period": cap_period,
             "concentration": {"top10": _f(conc["top10"], 2), "hhi": _f(conc["hhi"], 1), "companies": conc["count"]},
             "overlaps": sorted(pairs, key=lambda p: -p["overlap_w"]),
         }

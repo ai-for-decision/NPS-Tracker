@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from nps import config
 from nps.compute.holding_change import prev_month
+from nps.compute.sectors import SECTOR_ORDER, SectorBook
 from nps.db import DB
 
 GROUP_ORDER = ["Equity", "REIT / InvIT", "Equity ETFs & funds", "Gold & silver ETFs", "Liquid & overnight funds",
@@ -102,6 +103,7 @@ def router(db_dep) -> APIRouter:
                              .where(m.c.scheme_key == scheme, m.c.month.in_(ms))).all()
             spark_rows = c.execute(sa.select(m.c.instrument_id, m.c.month, m.c.w_e6).where(m.c.scheme_key == scheme)
                                    .order_by(m.c.month)).all()
+            book = SectorBook(c, t)
             fam = c.execute(sa.select(t.scheme.c.family, t.pension_fund.c.short_name).join(
                 t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id).where(t.scheme.c.scheme_key == scheme)).first()
         latest = ms[-1]
@@ -112,10 +114,16 @@ def router(db_dep) -> APIRouter:
         by_inst: dict[int, dict] = {}
         for x in rows:
             mo = _d(x.month)
-            it = by_inst.setdefault(x.instrument_id, {
-                "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin, "asset_type": x.asset_type,
-                "group": category(x.asset_type, x.name), "industry": x.industry, "cells": {}, "change": None,
-                "spark": spark.get(x.instrument_id, [])[-12:]})
+            if x.instrument_id not in by_inst:
+                g = category(x.asset_type, x.name)
+                # equity is split by Nifty sector; every other line keeps its category as its "sector" group
+                sec = book.of(x.isin).as_dict() if g == "Equity" else {"sector": g, "sector_basis": None, "sector_index": None,
+                                                                       "sector_index_as_of": None, "sebi_industry": None}
+                by_inst[x.instrument_id] = {
+                    "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin, "asset_type": x.asset_type,
+                    "group": g, "industry": x.industry, "cells": {}, "change": None,
+                    "spark": spark.get(x.instrument_id, [])[-12:], **sec}
+            it = by_inst[x.instrument_id]
             it["cells"][mo.isoformat()] = {"w": _pct(x.w_e6), "q": None if x.q_e3 is None else x.q_e3 / 1000,
                                            "v": _rs(x.v_paise), "status": x.status}
             if mo == latest:
@@ -132,17 +140,24 @@ def router(db_dep) -> APIRouter:
                     "holders": x.holders, "holders_of": x.holders_of, "notes": x.notes}
         items = sorted(by_inst.values(), key=lambda i: (GROUP_ORDER.index(i["group"]) if i["group"] in GROUP_ORDER else 9,
                                                         -abs((i["change"] or {}).get("flow") or 0)))
-        totals = {}
-        for g in GROUP_ORDER:
-            per = {}
-            for mo in ms:
-                k = mo.isoformat()
-                ws = [i["cells"][k]["w"] for i in items if i["group"] == g and k in i["cells"] and i["cells"][k]["w"] is not None]
-                vs = [i["cells"][k]["v"] for i in items if i["group"] == g and k in i["cells"] and i["cells"][k]["v"] is not None]
-                if ws:
-                    per[k] = {"w": round(sum(ws), 6), "v": round(sum(vs), 2)}
-            if per:
-                totals[g] = per
+        def subtotals(key: str, order: list[str]) -> dict:
+            out = {}
+            for g in order:
+                per = {}
+                for mo in ms:
+                    k = mo.isoformat()
+                    cells = [i["cells"][k] for i in items if i[key] == g and k in i["cells"]]
+                    ws = [x["w"] for x in cells if x["w"] is not None]
+                    vs = [x["v"] for x in cells if x["v"] is not None]
+                    if ws:
+                        per[k] = {"w": round(sum(ws), 6), "v": round(sum(vs), 2)}
+                if per:
+                    out[g] = per
+            return out
+
+        sector_order = SECTOR_ORDER + [g for g in GROUP_ORDER if g != "Equity"]
+        totals = subtotals("group", GROUP_ORDER)
+        sector_totals = subtotals("sector", sector_order)
         grand = {mo.isoformat(): {"w": round(sum(v["w"] for g in totals.values() for k, v in g.items() if k == mo.isoformat()), 6),
                                   "aum": _rs(aum), "as_of": as_of} for (mo, as_of, aum) in window}
         # per-month fund summary: AUM, change vs previous loaded month, NAV return, money traded
@@ -164,7 +179,8 @@ def router(db_dep) -> APIRouter:
         return {"scheme": scheme, "pf": fam.short_name if fam else None, "family": fam.family if fam else None,
                 "months": [x.isoformat() for x in ms], "as_of": {x[0].isoformat(): x[1] for x in window},
                 "latest": latest, "rows": items, "group_totals": totals, "grand": grand, "month_stats": stats,
-                "group_order": GROUP_ORDER}
+                "group_order": GROUP_ORDER, "sector_totals": sector_totals, "sector_order": sector_order,
+                "sector_index_as_of": {k: v.isoformat() for k, v in book.index_as_of.items()}}
 
     @r.get("/popup")
     def popup(scheme: str, month: date, instrument: int, db: DB = Depends(db_dep)):

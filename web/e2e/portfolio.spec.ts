@@ -101,3 +101,17 @@ test("months skipped because a scheme is not loaded are named (same-month rule)"
   await expect(page.getByText(/· no Jul 26/)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("sector card covers all your money and matches the API", async ({ page, request, errors }) => {
+  await page.goto("/portfolio");
+  await page.getByRole("button", { name: "Try an example" }).click();
+  await page.getByTestId("lt-row").first().waitFor();
+  const api = await (await request.post("/api/lookthrough", { data: { items: EXAMPLE, months: 6 } })).json();
+  const total = Object.values(api.sector_mix as Record<string, number>).reduce((a, b) => a + b, 0);
+  expect(total).toBeCloseTo(Object.values(api.mix as Record<string, number>).reduce((a, b) => a + b, 0), 3);
+  const top = Object.entries(api.sector_mix as Record<string, number>)[0];
+  expect(top[0]).toBe("Nifty Bank");
+  await expect(page.getByTestId("sector-mix")).toContainText(`${top[1].toFixed(2)}%`);
+  await expect(page.getByTestId("sector-mix")).toContainText("Nifty FMCG");
+  expect(errors).toEqual([]);
+});

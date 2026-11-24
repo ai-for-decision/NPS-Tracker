@@ -91,6 +91,10 @@ export const G = {
     title: "Overlap between your schemes",
     body: "When two of your schemes overlap by more than 50%, much of the money is buying the same companies twice, which adds little diversification.",
   },
+  sector: {
+    title: "Sector (Nifty)",
+    body: "Each stock gets one sector, named after the Nifty sector index that covers it. 'in Nifty Bank' means it is a constituent: it appears in the month-end holdings of an ETF or index fund that tracks that index (NSE does not let automated tools download its lists, and SEBI makes these funds publish full holdings). Otherwise the sector comes from SEBI's uniform industry in mutual-fund disclosures, e.g. 'Diversified FMCG' goes to Nifty FMCG. Capital goods, construction, telecom and a few others have no Nifty sector index, so they keep a plain name. Nifty PSU Bank and Private Bank roll up into Nifty Bank.",
+  },
   sameMonth: {
     title: "Same month only",
     body: "Funds are only compared for a month in which every selected fund has published, so nobody is compared against an older portfolio.",
