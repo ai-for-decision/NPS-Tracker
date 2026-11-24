@@ -1,0 +1,14 @@
+# Start:   docker compose up            (then open http://localhost:8000)
+# Update:  docker compose run --rm app nps run daily
+# Stop:    Ctrl+C, or docker compose down
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      - NPS_INBOX=/app/inbox
+    volumes:
+      - ./data:/app/data      # database + downloaded source files stay on your disk
+      - ./inbox:/app/inbox    # drop manually downloaded portfolio files here, then: docker compose run --rm app nps ingest
+    restart: unless-stopped

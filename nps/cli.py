@@ -372,6 +372,8 @@ def _web_needs_build() -> bool:
     web, out = config.ROOT / "web", config.ROOT / "web" / "out" / "index.html"
     if not out.exists():
         return True
+    if __import__("os").environ.get("NPS_WEB_PREBUILT"):  # Docker: the web app was built in the image, no Node at run time
+        return False
     built = out.stat().st_mtime
     srcs = [p for d in ("app", "components", "lib") for p in (web / d).rglob("*") if p.is_file()]
     srcs += [web / "package.json", web / "next.config.ts"]
@@ -382,6 +384,7 @@ def _web_needs_build() -> bool:
 def serve(
     port: int = typer.Option(8000, help="Port for the local server."),
     no_browser: bool = typer.Option(False, "--no-browser", help="Don't open the browser."),
+    host: str = typer.Option("127.0.0.1", help="Address to listen on (0.0.0.0 inside Docker)."),
 ) -> None:
     """Start the local app (API + web on one port) and open the browser."""
     import shutil
@@ -406,11 +409,62 @@ def serve(
     from nps.db import get_db
 
     get_db()  # migrate once, before any request
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '127.0.0.1') else host}:{port}/"
     console.print(f"NPS Tracker running at [bold]{url}[/bold]  (Ctrl+C to stop)")
     if not no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
-    uvicorn.run(create_app(), host="127.0.0.1", port=port, log_level="warning")
+    uvicorn.run(create_app(), host=host, port=port, log_level="warning")
+
+
+@app.command()
+def sources() -> None:
+    """Write SOURCES.md: every website the tracker reads, from the code."""
+    from nps.reports import sources_list
+
+    console.print(f"Wrote {sources_list.write()}")
+
+
+@app.command()
+def checkpoint(
+    to: str = typer.Option(str(__import__("pathlib").Path.home() / "NPS Checkpoints"), help="Folder to write the checkpoint into."),
+    with_raw: bool = typer.Option(False, "--with-raw", help="Also include every downloaded source file (larger)."),
+) -> None:
+    """One file with everything needed to run elsewhere: all code (full git history) + a database snapshot."""
+    import sqlite3
+    import subprocess
+    import tarfile
+    import tempfile
+    from datetime import datetime
+    from pathlib import Path
+
+    from nps import config
+
+    out_dir = Path(to).expanduser()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M")
+    archive = out_dir / f"nps-checkpoint-{stamp}.tar.gz"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        subprocess.run(["git", "bundle", "create", str(tmp / "nps-code.bundle"), "--all"], cwd=config.ROOT, check=True,
+                       capture_output=True)
+        src = sqlite3.connect(config.ROOT / "data" / "nps.db")
+        dst = sqlite3.connect(tmp / "nps.db")
+        src.backup(dst)  # consistent copy even while the app is running
+        dst.close()
+        src.close()
+        (tmp / "RESTORE.txt").write_text(
+            "1. git clone nps-code.bundle nps-tracker\n"
+            "2. mkdir -p nps-tracker/data && cp nps.db nps-tracker/data/\n"
+            + ("3. tar -xzf raw.tar.gz -C nps-tracker/data/   (the downloaded source files)\n" if with_raw else "")
+            + "Then follow README.md in nps-tracker (Docker: docker compose up; or ./scripts/setup.sh).\n")
+        with tarfile.open(archive, "w:gz") as tar:
+            for name in ("nps-code.bundle", "nps.db", "RESTORE.txt"):
+                tar.add(tmp / name, arcname=f"nps-checkpoint-{stamp}/{name}")
+            if with_raw:
+                tar.add(config.RAW_DIR, arcname=f"nps-checkpoint-{stamp}/raw")
+    size = archive.stat().st_size / 1e6
+    console.print(f"Checkpoint written: [bold]{archive}[/bold] ({size:.0f} MB)")
+    console.print("It holds all code (full history) and a database snapshot. Copy it anywhere; RESTORE.txt inside says how.")
 
 
 @app.command()
