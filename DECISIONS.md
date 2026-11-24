@@ -130,3 +130,14 @@
 - **Caveat:** an ETF can briefly hold non-constituents (e.g. demerged shares — Nifty Metal ETF held 19 lines in May, 15 since). Only the newest list is used for grouping.
 - **Industry spellings** are compared case-blind ("Banks" = "BANKS"); 1 real disagreement across AMCs, resolved by majority, reported by the job.
 - **Tracker default sort:** latest month's weight, largest first (operator request). Layouts: Consolidated, By category, By sector.
+
+## 2026-11-24: Mutual funds at scale (operator request: 7 categories x 22 AMCs)
+- **Universe is data, not code:** `sources/mf_universe.yaml` lists categories (Focused, LM, Flexi, Mid, Small, Innovation = thematic funds named "innovation", Multi = Multi Asset Allocation) and AMCs; schemes and their Direct-Growth AMFI codes are resolved from AMFI NAVAll.txt on every run (old and new SEBI category headers both matched). 132 funds across 25 AMCs today.
+- **Adapters per AMC** (all-schemes workbook / zip / one file per scheme / the page's own list call). Sites whose robots.txt forbids the file path (Axis, Kotak, Canara Robeco) go to the manual inbox, never worked around. Status per AMC: `sources/mf_amcs.yaml`.
+- **Multi-asset rules (new):** ISIN classes for government securities (IN0-IN8), partly-paid equity (IN9..01), bonds/CP/CD/PTC (INE 07/08/14/15/16/D*), InvIT (23), foreign stocks and funds (any valid non-IN ISIN); futures / options / swaps / ETCDs are **separate legs** named long or short; physical gold/silver in a commodities section is its own class.
+- **Derivative basis:** files differ in whether their GRAND TOTAL counts derivative legs (all / none / all but short hedges). The gate tries those three in order, uses the first that reconciles (100% ± 0.5%, value ±1%), records it on the file, flags it; the tracker's reconciliation follows the same basis. No totals are changed.
+- **Mixed units in one sheet** (Groww writes futures weights in %): a row whose weight is exactly 100x its value / AUM is read as % and the month is flagged.
+- **Cash lines / same-name contracts** listed twice are added together and flagged (Nippon's two "Cash Margin" rows; DSP's two "Gold ETCD" expiries).
+- **Months before a fund's first NAV** are reported as "not launched", not quarantined (Quantum Flexi Cap: first NAV 10 Sep 2026).
+- **NAV history** from mfapi.in once per fund (checked against AMFI), then AMFI's own daily NAV - no daily re-download of full histories.
+- **Rebuild:** MF holdings were re-derived from the raw store after the rules changed (`nps/jobs/mf_rebuild.py`; DB backed up first as `data/nps.db.bak-pre-mf-scale`). NPS data untouched.

@@ -115,7 +115,7 @@ def load_parsed(db: DB, pf: str, raw_source: str, stored: raw_store.Stored, sche
             for p in ps.positions:
                 if p.row in merged_into:
                     r0 = recs[merged_into[p.row]]
-                    r0["quantity_e3"] += _e3(p.quantity)
+                    r0["quantity_e3"] = None if r0["quantity_e3"] is None or p.quantity is None else r0["quantity_e3"] + _e3(p.quantity)
                     r0["market_value_paise"] += _paise(p.market_value)
                     r0["pct_aum_e6"] = None if r0["pct_aum_e6"] is None or p.weight is None else r0["pct_aum_e6"] + _w_e6(p.weight)
                     r0["raw_name"] = f"{r0['raw_name']} (rows {r0['source_row']}+{p.row})"[:300]

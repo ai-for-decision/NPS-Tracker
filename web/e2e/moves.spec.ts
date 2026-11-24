@@ -13,8 +13,8 @@ test.describe("Biggest moves", () => {
   test("fund picker limits rows to the chosen fund", async ({ page, errors }) => {
     await page.goto("/moves");
     await page.locator("table.dt tbody tr").first().waitFor();
-    await page.getByRole("button", { name: /Funds:/ }).click();
-    await page.locator(".pop label").filter({ hasText: /^DSP/ }).click();
+    await page.getByRole("button", { name: "Funds", exact: true }).click();
+    await page.getByRole("listbox").getByRole("option", { name: /^DSP/ }).click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/f=PFM014/);
     await expect(page.locator("table.dt tbody tr td:nth-child(3)").first()).toHaveText("DSP");

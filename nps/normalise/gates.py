@@ -7,7 +7,8 @@ with the reasons. Totals are never adjusted to make a gate pass.
 - as_of: the statement date falls in the last 7 days of a month
 - no_duplicates: an instrument appears at most once per sheet, except the same ISIN at the same
   per-unit price (one security disclosed in lots, e.g. ICICI's Bagmane REIT): those rows are added
-  together and the month is flagged (pending operator review, 24 Nov 2026)
+  together and the month is flagged (pending operator review, 24 Nov 2026); two cash-like lines (cash, TREPS,
+  net current assets) and two derivative legs with the same contract name are also added together, flagged
 For a failing weight_sum, `diagnosis` lists rows whose disclosed weight disagrees with value / AUM
 by more than 0.01 percentage points, so the operator can see exactly which cells are off.
 Explained gaps (operator decision, 24 Nov 2026): if at most 3 such rows exist and replacing just
@@ -42,21 +43,45 @@ class GateResult:
     diagnosis: list[dict] = field(default_factory=list)
     flags: list[str] = field(default_factory=list)  # passed, but the operator should see this
     combine: list[tuple[int, int]] = field(default_factory=list)  # (first row, duplicate row) to add together
+    derivative_basis: str = "all"  # all | short_excluded | excluded: which derivative legs the file's GRAND TOTAL counts
 
     def as_dict(self) -> dict:
         return {"passed": self.passed, "sum_weight_pct": str((self.sum_weight * 100).quantize(Decimal("0.0001"))),
                 "sum_value_vs_aum_pct": str((self.sum_value / self.aum * 100).quantize(Decimal("0.0001"))) if self.aum else None,
                 "mapped_pct": str((self.mapped_share * 100).quantize(Decimal("0.01"))),
-                "failures": self.failures, "flags": self.flags, "weight_diagnosis": self.diagnosis}
+                "failures": self.failures, "flags": self.flags, "weight_diagnosis": self.diagnosis,
+                "derivative_basis": self.derivative_basis}
 
 
 def check(ps: ParsedSheet, instrument_by_row: dict[int, tuple[int, bool]]) -> GateResult:
+    from nps.normalise.instruments import is_derivative
+
     aum = ps.grand_total.market_value or Decimal(0)
     sw = sum((p.weight or Decimal(0)) for p in ps.positions)
     sv = sum(p.market_value for p in ps.positions)
+    # Derivative legs are separate positions. Files differ in what their GRAND TOTAL counts: all legs (Baroda), none
+    # (DSP's gold / silver hedges, Mar-Apr 2026), or everything except short hedge legs (DSP Jul 2026). The file
+    # decides: the first basis that reconciles is used and recorded; every leg is still stored and shown.
+    deriv = [p for p in ps.positions if is_derivative(p)]
+    basis = "all"
+    if deriv and aum and (abs(sw - 1) > WEIGHT_TOL or abs(sv - aum) > VALUE_TOL * abs(aum)):
+        for name, legs in (("short_excluded", [p for p in deriv if p.market_value < 0]), ("excluded", deriv)):
+            if not legs:
+                continue
+            w2 = sw - sum((p.weight or Decimal(0)) for p in legs)
+            v2 = sv - sum(p.market_value for p in legs)
+            if abs(w2 - 1) <= WEIGHT_TOL and abs(v2 - aum) <= VALUE_TOL * abs(aum):
+                sw, sv, basis = w2, v2, name
+                break
     total_abs = sum(abs(p.market_value) for p in ps.positions) or Decimal(1)
     mapped_abs = sum(abs(p.market_value) for p in ps.positions if instrument_by_row.get(p.row, (None, False))[1])
     res = GateResult(True, sw, sv, aum, mapped_abs / total_abs)
+    res.flags.extend(ps.flags)
+    res.derivative_basis = basis
+    if basis != "all":
+        out = [p for p in deriv if basis == "excluded" or p.market_value < 0]
+        res.flags.append(f"the GRAND TOTAL leaves out {len(out)} {'short ' if basis == 'short_excluded' else ''}derivative leg(s) "
+                         f"(₹{sum(p.market_value for p in out):,.2f}); reconciled without them, legs kept as separate positions")
     if abs(sw - 1) > WEIGHT_TOL:
         bad = []
         if aum:
@@ -94,7 +119,15 @@ def check(ps: ParsedSheet, instrument_by_row: dict[int, tuple[int, bool]]) -> Ga
             same_price = (p.quantity and first.quantity and p.kind == "isin"
                           and abs(p.market_value / p.quantity - first.market_value / first.quantity)
                           <= SAME_PRICE_TOL * (first.market_value / first.quantity))
-            if same_price:
+            cash_like = p.kind in ("treps", "nca", "cash") and first.kind in ("treps", "nca", "cash")
+            both_deriv = is_derivative(p) and is_derivative(first)
+            if cash_like:  # e.g. Nippon's two 'Cash Margin' lines: both cash, so they add up
+                res.combine.append((first.row, p.row))
+                res.flags.append(f"rows {first.row} and {p.row} are both cash lines ({p.raw_name}); added together")
+            elif both_deriv:  # same contract name, e.g. 'Gold ETCD' in two expiries: one exposure line
+                res.combine.append((first.row, p.row))
+                res.flags.append(f"rows {first.row} and {p.row} are derivative legs with the same name ({p.raw_name}); exposures added")
+            elif same_price:
                 res.combine.append((first.row, p.row))
                 res.flags.append(f"rows {first.row} and {p.row} are the same security ({p.raw_name}) at the same price "
                                  f"₹{p.market_value / p.quantity:,.4f}; combined into one holding")

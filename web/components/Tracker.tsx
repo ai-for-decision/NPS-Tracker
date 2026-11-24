@@ -1,5 +1,6 @@
 "use client";
 
+import { FundPicker } from "./FundPicker";
 import { Fragment, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Sparkline } from "./Sparkline";
@@ -250,8 +251,6 @@ export default function Tracker() {
       </th>
     );
   };
-  const nps = schemes?.filter((s) => !s.scheme_key.startsWith("MF")) ?? [];
-  const mfs = schemes?.filter((s) => s.scheme_key.startsWith("MF")) ?? [];
   const show = (k: MetricKey) => metricSel.has(k);
   const nCols = view === "wide" ? 2 + (data?.months.length ?? 0) + 1 : 2 + metricSel.size;
 
@@ -375,10 +374,7 @@ export default function Tracker() {
     <div>
       <PageHeader title="Holdings tracker"
         subtitle={data ? <>{data.pf} · {data.family} · as on <b className="text-fg font-medium">{grandLatest?.as_of}</b> · changes vs {summary.prev ? monthLabel(summary.prev) : "— (previous month not loaded)"}</> : "Month-by-month holdings of one scheme"}>
-        <select aria-label="Scheme" value={scheme} onChange={(e) => setParam({ scheme: e.target.value, month: null })} className="input max-w-[20rem]">
-          <optgroup label="NPS pension funds">{nps.map((s) => <option key={s.scheme_key} value={s.scheme_key}>{s.pf} · {s.family}</option>)}</optgroup>
-          {mfs.length > 0 && <optgroup label="Mutual funds (demo)">{mfs.map((s) => <option key={s.scheme_key} value={s.scheme_key}>{s.pf} · {s.family}</option>)}</optgroup>}
-        </select>
+        <FundPicker mode="single" label="Scheme" universe="all" value={scheme} onChange={(k) => setParam({ scheme: k, month: null })} />
         <select aria-label="Month" value={month || latest} onChange={(e) => setParam({ month: e.target.value })} className="input">
           {info?.months.slice().reverse().map((m) => <option key={m.month} value={m.month}>{monthLabel(m.month)} · as on {m.as_of}</option>)}
         </select>

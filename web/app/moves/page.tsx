@@ -1,5 +1,6 @@
 "use client";
 
+import { FundPicker } from "@/components/FundPicker";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -12,7 +13,7 @@ interface Move {
   w_prev: number | null; active_dw: number | null; dq_pct: number | null; estimated: boolean; holders: number; holders_of: number;
 }
 interface Moves {
-  month: string | null; complete_months: string[]; schemes: { scheme: string; pf: string; family: string }[]; chosen: string[];
+  month: string | null; complete_months: string[]; months?: string[]; schemes: { scheme: string; pf: string; family: string }[]; chosen: string[];
   note: string | null; rows: Move[];
 }
 const STATUSES = ["NEW", "REENTRY", "ADD", "TRIM", "EXIT", "HOLD"];
@@ -55,17 +56,17 @@ function MovesInner() {
     <div>
       <PageHeader title="Biggest moves" subtitle={<>Where fund managers put money to work, and where they took it out · {data?.month ? <b className="text-fg font-medium">{monthLabel(data.month)}</b> : "—"}</>}>
         <Segmented label="Universe" value={universe} onChange={(v) => setParam({ u: v === "nps" ? null : v, f: null, month: null })}
-          options={[{ value: "nps", label: "NPS E Tier I" }, { value: "mf", label: "Small-cap MFs (demo)" }]} />
+          options={[{ value: "nps", label: "NPS E Tier I" }, { value: "mf", label: "Mutual funds" }]} />
       </PageHeader>
 
       <HowTo items={[{ k: "flow" }, { k: "priceEffect" }, { k: "activeDw" }, { k: "status" }, { k: "sameMonth" },
         { title: "Held by", body: "How many of the funds loaded for this month hold the stock after the trade (e.g. 4 of 6)." }]} />
 
       <div className="card p-3 mb-3 flex flex-wrap items-center gap-2">
-        <MultiSelect label="Funds" allLabel="All funds" options={(data?.schemes ?? []).map((s) => ({ value: s.scheme, label: s.pf, hint: s.family }))}
-          selected={fundSel} onChange={(s) => setParam({ f: [...s].join(",") || null, month: null })} searchable={false} />
+        <FundPicker mode="multi" label="Funds" allLabel="All funds" universe={universe} allowed={(data?.schemes ?? []).map((s) => s.scheme)}
+          value={fundSel} onChange={(s) => setParam({ f: [...s].join(",") || null, month: null })} />
         <select aria-label="Month" value={month || data?.month || ""} onChange={(e) => setParam({ month: e.target.value })} className="input">
-          {(data?.complete_months ?? []).slice().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
+          {((data?.complete_months?.length ? data.complete_months : data?.months) ?? []).slice().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>
         <InfoTip k="sameMonth" />
         <Segmented label="Direction" value={direction} onChange={(v) => setParam({ dir: v === "all" ? null : v })}

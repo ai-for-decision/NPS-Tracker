@@ -320,14 +320,15 @@ def inbox_remove() -> None:
 
 
 @run_app.command("mf")
-def run_mf(months: int = typer.Option(6, help="Months of portfolios per fund.")) -> None:
-    """Mutual-fund small-cap demo: 5 funds' NAVs (checked against AMFI) and monthly portfolios."""
+def run_mf(months: int = typer.Option(6, help="Months of portfolios per fund."),
+           amc: list[str] = typer.Option(None, help="Only these adapters, e.g. --amc mf_dsp (repeatable).")) -> None:
+    """Mutual funds in sources/mf_universe.yaml: NAVs (checked against AMFI) and monthly portfolios."""
     from nps.http import PoliteClient
     from nps.jobs import mf as mfjob
 
     def job(db):
         with PoliteClient(timeout=60) as client:
-            d = mfjob.run(db, client, months=months)
+            d = mfjob.run(db, client, months=months, only=set(amc) if amc else None)
         d.update(_compute(db))
         return d
 

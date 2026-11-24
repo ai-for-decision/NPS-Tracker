@@ -1,5 +1,6 @@
 "use client";
 
+import { FundPicker } from "@/components/FundPicker";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { monthLabel, pp, rupees, useNumMode } from "@/lib/money";
@@ -100,8 +101,6 @@ export default function PortfolioPage() {
   for (let i = 1; i < ms.length; i++)
     for (let k = idx(ms[i - 1]) + 1; k < idx(ms[i]); k++) gaps.push(`${Math.floor(k / 12)}-${String((k % 12) + 1).padStart(2, "0")}-01`);
   const warn = (res?.overlaps ?? []).filter((o) => o.overlap_w >= OVERLAP_WARN);
-  const nps = opts.filter((o) => !isMF(o.scheme_key));
-  const mf = opts.filter((o) => isMF(o.scheme_key));
   const th = (k: string, children: React.ReactNode, cls = "") => (
     <th className={`${cls} cursor-pointer select-none ${sort === k ? "text-accent" : ""}`} onClick={() => setSort(k)} aria-sort={sort === k ? "descending" : "none"}>{children}{sort === k ? " ↓" : ""}</th>
   );
@@ -117,11 +116,10 @@ export default function PortfolioPage() {
           <div className="space-y-2">
             {items.map((it, i) => (
               <div key={i} className="flex flex-wrap gap-2 items-center" data-testid="pf-row">
-                <select aria-label={`Scheme ${i + 1}`} value={it.scheme} onChange={(e) => setItem(i, { scheme: e.target.value })} className="input flex-1 min-w-[14rem]">
-                  <option value="">Choose a scheme…</option>
-                  <optgroup label="NPS">{nps.map((o) => <option key={o.scheme_key} value={o.scheme_key} disabled={items.some((x, j) => j !== i && x.scheme === o.scheme_key)}>{o.pf} · {o.family}</option>)}</optgroup>
-                  {mf.length > 0 && <optgroup label="Mutual funds (demo)">{mf.map((o) => <option key={o.scheme_key} value={o.scheme_key} disabled={items.some((x, j) => j !== i && x.scheme === o.scheme_key)}>{o.pf} · {o.family}</option>)}</optgroup>}
-                </select>
+                <div className="flex-1 min-w-[14rem]">
+                  <FundPicker mode="single" label={`Scheme ${i + 1}`} testId={`scheme-${i + 1}`} universe="all" value={it.scheme}
+                    onChange={(k) => setItem(i, { scheme: k })} disabledKeys={items.filter((_, j) => j !== i).map((x) => x.scheme)} placeholder="Choose a scheme…" />
+                </div>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted text-[13px]">₹</span>
                   <input aria-label={`Amount ${i + 1}`} inputMode="decimal" value={it.amount} placeholder="Amount"

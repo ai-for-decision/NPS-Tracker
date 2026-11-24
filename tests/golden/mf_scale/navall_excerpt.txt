@@ -1,0 +1,434 @@
+Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date
+
+Open Ended Schemes(Equity Scheme - Flexi Cap Fund)
+
+PPFAS Mutual Fund
+
+122639;INF879O01027;-;Parag Parikh Flexi Cap Fund;Direct Plan;Growth;94.9255;23-Nov-2026
+153964;-;INF879O01308;Parag Parikh Flexi Cap Fund;Direct Plan;Monthly IDCW Payout;94.9255;23-Nov-2026
+122640;INF879O01019;-;Parag Parikh Flexi Cap Fund;Regular Plan;Growth;86.3740;23-Nov-2026
+153965;-;INF879O01324;Parag Parikh Flexi Cap Fund;Regular Plan;Monthly IDCW Payout;86.3740;23-Nov-2026
+Sundaram Mutual Fund
+
+150571;INF903JA1LE2;-;Sundaram Flexicap Fund;Direct Plan;GROWTH;15.6104;23-Nov-2026
+150573;INF903JA1LF9;-;Sundaram Flexicap Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.9168;23-Nov-2026
+150572;-;INF903JA1LG7;Sundaram Flexicap Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.9168;23-Nov-2026
+150568;INF903JA1LB8;-;Sundaram Flexicap Fund;Regular Plan;GROWTH;14.6555;23-Nov-2026
+150569;INF903JA1LC6;-;Sundaram Flexicap Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.1165;23-Nov-2026
+Sundaram Mutual Fund
+
+150570;-;INF903JA1LD4;Sundaram Flexicap Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.1165;23-Nov-2026
+UTI Mutual Fund
+
+100669;INF789F01513;-;UTI - Flexi Cap Fund.;Regular Plan;Growth;335.9468;23-Nov-2026
+120662;INF789F01TC4;-;UTI - Flexi Cap Fund.;Direct Plan;Growth;363.2902;23-Nov-2026
+120663;INF789F01TA8;INF789F01TB6;UTI - Flexi Cap Fund.;Direct Plan;IDCW;241.7638;23-Nov-2026
+100668;INF189A01053;INF789F01505;UTI - Flexi Cap Fund.;Regular Plan;IDCW;222.1066;23-Nov-2026
+
+Open Ended Schemes(Equity Scheme - Focused Fund)
+
+Kotak Mahindra Mutual Fund
+
+147473;INF174KA1EN7;-;Kotak Focused Fund;Direct Plan;Growth option;31.969;23-Nov-2026
+147477;INF174KA1EK3;-;Kotak Focused Fund;Regular Plan;Growth Option;28.572;23-Nov-2026
+147472;INF174KA1EM9;INF174KA1EL1;Kotak Focused Fund;Regular Plan;Income Distribution cum capital withdrawal option;28.572;23-Nov-2026
+147475;INF174KA1EP2;INF174KA1EO5;Kotak Focused Fund;Direct Plan;Income Distribution cum capital withdrawal option;31.97;23-Nov-2026
+Sundaram Mutual Fund
+
+149533;INF173K01EK6;-;Sundaram Focused Fund (Formerly Known as Principal Focused Multicap Fund);Direct Plan;GROWTH;188.9550;23-Nov-2026
+149534;INF173K01EM2;INF173K01EL4;Sundaram Focused Fund (Formerly Known as Principal Focused Multicap Fund);Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);44.2833;23-Nov-2026
+149531;INF173K01197;INF173K01205;Sundaram Focused Fund (Formerly Known as Principal Focused Multicap Fund);Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);40.1562;23-Nov-2026
+149532;INF173K01189;-;Sundaram Focused Fund (Formerly Known as Principal Focused Multicap Fund);Regular Plan;GROWTH;168.3714;23-Nov-2026
+
+Open Ended Schemes(Equity Scheme - Large & Mid Cap Fund)
+
+Sundaram Mutual Fund
+
+119565;INF903J01PP3;INF903J01PQ1;Sundaram Large and Midcap Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);33.2838;23-Nov-2026
+119566;INF903J01PR9;-;Sundaram Large and Midcap Fund;Direct Plan;GROWTH;103.6127;23-Nov-2026
+105001;INF903J01DT1;-;Sundaram Large and Midcap Fund;Regular Plan;GROWTH;90.8237;23-Nov-2026
+105000;INF903J01DU9;INF903J01DV7;Sundaram Large and Midcap Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);28.5436;23-Nov-2026
+UTI Mutual Fund
+
+120665;INF789F01UG3;-;UTI Large & Mid Cap Fund;Direct Plan;Growth;202.6354;23-Nov-2026
+120664;INF789F01UE8;INF789F01UF5;UTI Large & Mid Cap Fund;Direct Plan;IDCW;99.5769;23-Nov-2026
+100664;INF789F01869;-;UTI Large & Mid Cap Fund;Regular Plan;Growth;186.8929;23-Nov-2026
+100663;INF189A01046;INF789F01851;UTI Large & Mid Cap Fund;Regular Plan;IDCW;91.0461;23-Nov-2026
+
+Open Ended Schemes(Equity Scheme - Mid Cap Fund)
+
+Axis Mutual Fund
+
+120505;INF846K01EH3;-;Axis Midcap Fund;Direct Plan;Growth Option;144.19;23-Nov-2026
+120504;INF846K01EF7;INF846K01EG5;Axis Midcap Fund;Direct Plan;IDCW Option;55.89;23-Nov-2026
+114564;INF846K01859;-;Axis Midcap Fund;Regular Plan;Growth Option;122.41;23-Nov-2026
+114565;INF846K01867;INF846K01875;Axis Midcap Fund;Regular Plan;IDCW Option;41.73;23-Nov-2026
+Sundaram Mutual Fund
+
+119581;INF903J01MJ3;-;Sundaram Mid Cap Fund;Direct Plan;GROWTH;1612.5636;23-Nov-2026
+119582;INF903J01MH7;INF903J01MI5;Sundaram Mid Cap Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);70.6202;23-Nov-2026
+101539;INF903J01173;-;Sundaram Mid Cap Fund;Regular Plan;GROWTH;1460.4634;23-Nov-2026
+101538;INF903J01181;INF903J01199;Sundaram Mid Cap Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);63.0313;23-Nov-2026
+UTI Mutual Fund
+
+120727;INF789F01TY8;INF789F01TZ5;UTI - Mid Cap Fund;Direct Plan;IDCW;172.0698;23-Nov-2026
+102393;INF789F01794;INF789F01802;UTI - Mid Cap Fund;Regular Plan;IDCW;146.9103;23-Nov-2026
+102394;INF789F01810;-;UTI - Mid Cap Fund;Regular Plan;Growth;310.4553;23-Nov-2026
+120726;INF789F01UA6;-;UTI - Mid Cap Fund;Direct Plan;Growth;349.6622;23-Nov-2026
+
+Open Ended Schemes(Equity Scheme - Sectoral/ Thematic)
+
+Axis Mutual Fund
+
+147928;INF846K01W23;-;Axis ESG Integration Strategy Fund;Direct Plan;Growth Option;22.73;23-Nov-2026
+147931;INF846K01W31;INF846K01W49;Axis ESG Integration Strategy Fund;Direct Plan;IDCW Option;14.86;23-Nov-2026
+147929;INF846K01W56;-;Axis ESG Integration Strategy Fund;Regular Plan;Growth Option;20.93;23-Nov-2026
+147930;INF846K01W64;INF846K01W72;Axis ESG Integration Strategy Fund;Regular Plan;IDCW Option;13.66;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+153753;INF174KA1XA4;-;Kotak Active Momentum Fund;Direct Plan;Growth Option;10.885;23-Nov-2026
+153754;INF174KA1XB2;INF174KA1XC0;Kotak Active Momentum Fund;Direct Plan;Dividend Reinvestment Option;10.885;23-Nov-2026
+153755;INF174KA1XD8;-;Kotak Active Momentum Fund;Regular Plan;Payout of Income Distribution cum capital withdrawal option- Direct;10.701;23-Nov-2026
+153756;INF174KA1XE6;INF174KA1XF3;Kotak Active Momentum Fund;Regular Plan;Growth;10.701;23-Nov-2026
+151384;INF174KA1MD1;-;Kotak Banking and Financial Services Fund;Direct Plan;Growth;17.995;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+151383;INF174KA1ME9;INF174KA1MF6;Kotak Banking and Financial Services Fund;Direct Plan;IDCW Payout;17.992;23-Nov-2026
+151381;INF174KA1MA7;-;Kotak Banking and Financial Services Fund;Regular Plan;Growth;16.989;23-Nov-2026
+151382;INF174KA1MB5;INF174KA1MC3;Kotak Banking and Financial Services Fund;Regular Plan;IDCW Payout;16.989;23-Nov-2026
+150624;INF174KA1JN6;-;Kotak Business Cycle Fund;Direct Plan;Growth;19.107;23-Nov-2026
+150625;INF174KA1JO4;INF174KA1JP1;Kotak Business Cycle Fund;Direct Plan;IDCW option;17.758;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+150626;INF174KA1JK2;-;Kotak Business Cycle Fund;Regular Plan;Growth;17.966;23-Nov-2026
+150622;INF174KA1JL0;INF174KA1JM8;Kotak Business Cycle Fund;Regular Plan;IDCW option;16.699;23-Nov-2026
+152169;INF174KA1PP8;-;Kotak Consumption Fund;Direct Plan;Growth Option;14.797;23-Nov-2026
+152172;INF174KA1PQ6;INF174KA1PR4;Kotak Consumption Fund;Direct Plan;IDCW option;14.795;23-Nov-2026
+152170;INF174KA1PM5;-;Kotak Consumption Fund;Regular Plan;Growth Option;14.112;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+152171;INF174KA1PN3;INF174KA1PO1;Kotak Consumption Fund;Regular Plan;IDCW option;14.11;23-Nov-2026
+153447;INF174KA1VX0;-;Kotak Energy Opportunities Fund;Direct Plan;Growth;10.474;23-Nov-2026
+153448;INF174KA1VY8;INF174KA1VZ5;Kotak Energy Opportunities Fund;Direct Plan;IDCW-Payout & Reinvestment;10.472;23-Nov-2026
+153449;INF174KA1WA6;-;Kotak Energy Opportunities Fund;Regular Plan;Growth;10.226;23-Nov-2026
+153450;INF174KA1WB4;INF174KA1WC2;Kotak Energy Opportunities Fund;Regular Plan;IDCW-Payout & Reinvestment;10.226;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+148606;INF174KA1FI4;-;Kotak ESG Exclusionary Strategy Fund;Direct Plan;Growth Option;19.113;23-Nov-2026
+148605;INF174KA1FH6;INF174KA1FJ2;Kotak ESG Exclusionary Strategy Fund;Direct Plan;Payout of Income Distribution cum capital withdrawal option;19.111;23-Nov-2026
+148602;INF174KA1FF0;-;Kotak ESG Exclusionary Strategy Fund;Regular Plan;Growth Option;17.404;23-Nov-2026
+148603;INF174KA1FE3;INF174KA1FG8;Kotak ESG Exclusionary Strategy Fund;Regular Plan;Payout of Income Distribution cum capital withdrawal option;17.404;23-Nov-2026
+152214;INF174KA1PZ7;-;Kotak Healthcare Fund;Direct Plan;Growth Option;18.657;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+152215;INF174KA1QA8;INF174KA1QB6;Kotak Healthcare Fund;Direct Plan;IDCW Option;18.655;23-Nov-2026
+152216;INF174KA1PW4;-;Kotak Healthcare Fund;Regular Plan;Growth Option;17.786;23-Nov-2026
+152213;INF174KA1PX2;INF174KA1PY0;Kotak Healthcare Fund;Regular Plan;IDCW Option;17.792;23-Nov-2026
+133796;INF178L01095;-;Kotak Infrastructure and Economic Reform Fund;Regular Plan;Growth Option;69.36;23-Nov-2026
+133799;INF178L01079;INF178L01087;Kotak Infrastructure and Economic Reform Fund;Regular Plan;ayout of Income Distribution cum capital withdrawal option;55.472;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+133801;INF178L01AL9;-;Kotak Infrastructure and Economic Reform Fund;Direct Plan;Growth Option;83.313;23-Nov-2026
+133800;INF178L01AK1;INF178L01AJ3;Kotak Infrastructure and Economic Reform Fund;Direct Plan;ayout of Income Distribution cum capital withdrawal option;82.36;23-Nov-2026
+149841;INF174KA1IF4;-;Kotak Manufacture in India Fund;Direct Plan;Growth;23.827;23-Nov-2026
+149842;INF174KA1IG2;INF174KA1IH0;Kotak Manufacture in India Fund;Direct Plan;IDCW Option;23.827;23-Nov-2026
+149840;INF174KA1IC1;-;Kotak Manufacture in India Fund;Regular Plan;Growth;22.156;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+149843;INF174KA1ID9;INF174KA1IE7;Kotak Manufacture in India Fund;Regular Plan;IDCW Option;22.155;23-Nov-2026
+152910;INF174KA1TG9;-;Kotak MNC Fund;Direct Plan;Growth;12.356;23-Nov-2026
+152911;INF174KA1TH7;INF174KA1TI5;Kotak MNC Fund;Direct Plan;IDCW Option;12.357;23-Nov-2026
+152913;INF174KA1TJ3;-;Kotak MNC Fund;Regular Plan;Growth;11.996;23-Nov-2026
+152912;INF174KA1TK1;INF174KA1TL9;Kotak MNC Fund;Regular Plan;IDCW Option;11.996;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+147727;INF174KA1EZ1;-;Kotak Pioneer Fund;Direct Plan;Growth;39.019;23-Nov-2026
+147724;INF174KA1EW8;-;Kotak Pioneer Fund;Regular Plan;Growth;35.006;23-Nov-2026
+147728;INF174KA1EU2;INF174KA1EV0;Kotak Pioneer Fund;Regular Plan;Reinvestment of Income Distribution cum capital withdrawal option;35.022;23-Nov-2026
+147725;INF174KA1EX6;INF174KA1EY4;Kotak Pioneer Fund;Direct Plan;Reinvestment of Income Distribution cum capital withdrawal option;39.014;23-Nov-2026
+151881;INF174KA1OL0;-;Kotak Quant Fund;Direct Plan;Growth;14.708;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+151880;INF174KA1OM8;INF174KA1ON6;Kotak Quant Fund;Direct Plan;IDCW;14.708;23-Nov-2026
+151878;INF174KA1OI6;-;Kotak Quant Fund;Regular Plan;Growth;14.503;23-Nov-2026
+151879;INF174KA1OJ4;INF174KA1OK2;Kotak Quant Fund;Regular Plan;IDCW;14.392;23-Nov-2026
+153970;INF174KA1XW8;-;Kotak Rural Opportunities Fund;Direct Plan;Growth;10.024;23-Nov-2026
+153967;INF174KA1XX6;INF174KA1XY4;Kotak Rural Opportunities Fund;Direct Plan;IDCW Dividend - Payout & Reinvestment;10.022;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+153969;INF174KA1XZ1;-;Kotak Rural Opportunities Fund;Regular Plan;Growth;9.869;23-Nov-2026
+153968;INF174KA1YA2;INF174KA1YB0;Kotak Rural Opportunities Fund;Regular Plan;IDCW Dividend - Payout & Reinvestment;9.869;23-Nov-2026
+154149;INF174KA1YV8;-;Kotak Services Fund;Direct Plan;Growth;11.11;23-Nov-2026
+154150;INF174KA1YW6;INF174KA1YX4;Kotak Services Fund;Direct Plan;IDCW;11.109;23-Nov-2026
+154151;INF174KA1YY2;-;Kotak Services Fund;Regular Plan;Growth;10.996;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+154152;INF174KA1YZ9;INF174KA1ZA9;Kotak Services Fund;Regular Plan;IDCW;10.995;23-Nov-2026
+152702;INF174KA1SF3;-;Kotak Special Opportunities Fund;Direct Plan;Growth;11.275;23-Nov-2026
+152704;INF174KA1SG1;-;Kotak Special Opportunities Fund;Direct Plan;IDCW;11.275;23-Nov-2026
+152703;INF174KA1SC0;-;Kotak Special Opportunities Fund;Regular Plan;Growth;10.911;23-Nov-2026
+152700;INF174KA1SD8;INF174KA1SE6;Kotak Special Opportunities Fund;Regular Plan;IDCW;10.911;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+152462;INF174KA1QZ5;-;Kotak Technology Fund;Direct Plan;Growth;11.289;23-Nov-2026
+152463;INF174KA1RA6;INF174KA1RB4;Kotak Technology Fund;Direct Plan;IDCW;11.288;23-Nov-2026
+152460;INF174KA1QW2;-;Kotak Technology Fund;Regular Plan;Growth;10.851;23-Nov-2026
+152461;INF174KA1QX0;INF174KA1QY8;Kotak Technology Fund;Regular Plan;IDCW;10.851;23-Nov-2026
+153117;INF174KA1TT2;INF174KA1TU0;Kotak Transportation & Logistics Fund;Direct Plan;IDCW-PAYOUT & REINVESTMENT;12.592;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+153118;INF174KA1TS4;-;Kotak Transportation & Logistics Fund;Direct Plan;Growth;12.593;23-Nov-2026
+153116;INF174KA1TV8;-;Kotak Transportation & Logistics Fund;Regular Plan;Growth;12.216;23-Nov-2026
+153119;INF174KA1TW6;INF174KA1TX4;Kotak Transportation & Logistics Fund;Regular Plan;IDCW-PAYOUT & REINVESTMENT;12.216;23-Nov-2026
+Sundaram Mutual Fund
+
+152677;INF903JA1LQ6;-;Sundaram Business Cycle Fund;Direct Plan;GROWTH;11.1769;23-Nov-2026
+152676;INF903JA1LR4;-;Sundaram Business Cycle Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);11.1769;23-Nov-2026
+152673;-;INF903JA1LS2;Sundaram Business Cycle Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);11.1769;23-Nov-2026
+152678;INF903JA1LN3;-;Sundaram Business Cycle Fund;Regular Plan;GROWTH;10.7684;23-Nov-2026
+152674;INF903JA1LO1;-;Sundaram Business Cycle Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);10.7684;23-Nov-2026
+Sundaram Mutual Fund
+
+152675;-;INF903JA1LP8;Sundaram Business Cycle Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);10.7684;23-Nov-2026
+119595;INF903J01NH5;-;Sundaram Consumption Fund (Formerly Known as Sundaram Rural and Consumption Fund);Direct Plan;GROWTH;107.7883;23-Nov-2026
+113373;INF903J01579;INF903J01587;Sundaram Consumption Fund (Formerly Known as Sundaram Rural and Consumption Fund);;Institutional IDCW (Income Distribution CUM Capital Withdrawal);31.9314;30-Nov-2018
+103743;INF903J01546;INF903J01553;Sundaram Consumption Fund (Formerly Known as Sundaram Rural and Consumption Fund);Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);25.3934;23-Nov-2026
+119594;INF903J01NF9;INF903J01NG7;Sundaram Consumption Fund (Formerly Known as Sundaram Rural and Consumption Fund);Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);28.6640;23-Nov-2026
+Sundaram Mutual Fund
+
+102142;INF903J01561;-;Sundaram Consumption Fund (Formerly Known as Sundaram Rural and Consumption Fund);Regular Plan;GROWTH;97.1593;23-Nov-2026
+119597;INF903J01NB8;-;Sundaram Financial Services Opportunities Fund;Direct Plan;GROWTH;128.9341;23-Nov-2026
+119596;INF903J01MZ9;INF903J01NA0;Sundaram Financial Services Opportunities Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);35.1603;23-Nov-2026
+109061;INF903J01652;-;Sundaram Financial Services Opportunities Fund;;Institutional GROWTH;104.9194;22-Jan-2025
+109060;INF903J01637;INF903J01645;Sundaram Financial Services Opportunities Fund;;Institutional IDCW (Income Distribution CUM Capital Withdrawal);33.8495;06-Jan-2025
+Sundaram Mutual Fund
+
+109059;INF903J01629;-;Sundaram Financial Services Opportunities Fund;Regular Plan;GROWTH;112.2616;23-Nov-2026
+109058;INF903J01603;INF903J01611;Sundaram Financial Services Opportunities Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);30.0858;23-Nov-2026
+129212;INF903J01F92;-;Sundaram Infrastructure Advantage Fund (Erstwhile Sundaram Capex Opportunities);Direct Plan;GROWTH;106.9004;23-Nov-2026
+129211;INF903J01G00;INF903J01G18;Sundaram Infrastructure Advantage Fund (Erstwhile Sundaram Capex Opportunities);Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);57.2971;23-Nov-2026
+129213;INF903J01F68;-;Sundaram Infrastructure Advantage Fund (Erstwhile Sundaram Capex Opportunities);Regular Plan;GROWTH;99.2614;23-Nov-2026
+Sundaram Mutual Fund
+
+129210;INF903J01F76;INF903J01F84;Sundaram Infrastructure Advantage Fund (Erstwhile Sundaram Capex Opportunities);Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);52.9176;23-Nov-2026
+153669;INF903JA1LV6;-;Sundaram Multi-Factor Fund;Direct Plan;GROWTH;10.0186;23-Nov-2026
+153670;INF903JA1LU8;-;Sundaram Multi-Factor Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);10.0186;23-Nov-2026
+153666;-;INF903JA1LT0;Sundaram Multi-Factor Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);10.0186;23-Nov-2026
+153667;INF903JA1LY0;-;Sundaram Multi-Factor Fund;Regular Plan;GROWTH;9.8091;23-Nov-2026
+Sundaram Mutual Fund
+
+153671;INF903JA1LX2;-;Sundaram Multi-Factor Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);9.8091;23-Nov-2026
+153668;-;INF903JA1LW4;Sundaram Multi-Factor Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);9.8091;23-Nov-2026
+144835;INF903JA1FA2;-;Sundaram Services Fund;Direct Plan;GROWTH;40.6807;23-Nov-2026
+144836;INF903JA1FB0;-;Sundaram Services Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);24.2285;23-Nov-2026
+144837;-;INF903JA1FC8;Sundaram Services Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);24.2285;23-Nov-2026
+Sundaram Mutual Fund
+
+144838;INF903JA1EX7;-;Sundaram Services Fund;Regular Plan;GROWTH;37.0122;23-Nov-2026
+144839;INF903JA1EY5;-;Sundaram Services Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);22.0019;23-Nov-2026
+144834;-;INF903JA1EZ2;Sundaram Services Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);22.0019;23-Nov-2026
+UTI Mutual Fund
+
+120733;INF789F01SN3;-;UTI - Banking and Financial Services Fund;Direct Plan;Growth;240.7046;23-Nov-2026
+120732;INF789F01SL7;INF789F01SM5;UTI - Banking and Financial Services Fund;Direct Plan;IDCW;94.2076;23-Nov-2026
+102401;INF789F01372;-;UTI - Banking and Financial Services Fund;Regular Plan;Growth;208.3498;23-Nov-2026
+102402;INF789F01356;INF789F01364;UTI - Banking and Financial Services Fund;Regular Plan;IDCW;81.0887;23-Nov-2026
+120782;INF789F01TO9;-;UTI - Healthcare Fund;Direct Plan;Growth;400.4035;23-Nov-2026
+UTI Mutual Fund
+
+120783;INF789F01TM3;INF789F01TN1;UTI - Healthcare Fund;Direct Plan;IDCW;309.4826;23-Nov-2026
+100807;INF789F01695;-;UTI - Healthcare Fund;Regular Plan;Growth;350.5866;23-Nov-2026
+100806;INF789F01679;INF789F01687;UTI - Healthcare Fund;Regular Plan;IDCW;270.9545;23-Nov-2026
+120729;INF789F01TS0;INF789F01TT8;UTI - Infrastructure Fund;Direct Plan;IDCW;79.8352;23-Nov-2026
+102396;INF789F01737;INF789F01745;UTI - Infrastructure Fund;Regular Plan;IDCW;75.6346;23-Nov-2026
+UTI Mutual Fund
+
+102395;INF789F01752;-;UTI - Infrastructure Fund;Regular Plan;Growth;144.7154;23-Nov-2026
+120728;INF789F01TU6;-;UTI - Infrastructure Fund;Direct Plan;Growth;152.5601;23-Nov-2026
+120682;INF789F01UD0;-;UTI - MNC Fund;Direct Plan;Growth;448.1198;23-Nov-2026
+100740;INF789F01844;-;UTI - MNC Fund;Regular Plan;Growth;398.2268;23-Nov-2026
+120681;INF789F01UB4;INF789F01UC2;UTI - MNC Fund;Direct Plan;IDCW;232.4545;23-Nov-2026
+UTI Mutual Fund
+
+100739;INF789F01828;INF789F01836;UTI - MNC Fund;Regular Plan;IDCW;205.3196;23-Nov-2026
+
+Open Ended Schemes(Equity Scheme - Small Cap Fund)
+
+Kotak Mahindra Mutual Fund
+
+102875;INF174K01211;-;Kotak Small Cap Fund;Regular Plan;Growth;268.582;23-Nov-2026
+120164;INF174K01KT2;-;Kotak Small Cap Fund;Direct Plan;Growth;319.866;23-Nov-2026
+102874;INF174K01237;INF174K01229;Kotak Small Cap Fund;Regular Plan;Payout of Income Distribution cum capital withdrawal option;117.173;23-Nov-2026
+120163;INF174K01KU0;INF174K01KV8;Kotak Small Cap Fund;Direct Plan;Payout of Income Distribution cum capital withdrawal option;140.494;23-Nov-2026
+Sundaram Mutual Fund
+
+119589;INF903J01NK9;-;Sundaram Small Cap Fund;Direct Plan;GROWTH;320.7483;23-Nov-2026
+119588;INF903J01NI3;INF903J01NJ1;Sundaram Small Cap Fund;Direct Plan;GROWTH;39.5299;23-Nov-2026
+100795;INF903J01470;-;Sundaram Small Cap Fund;Regular Plan;GROWTH;285.5725;23-Nov-2026
+100794;INF903J01454;INF903J01462;Sundaram Small Cap Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);34.2297;23-Nov-2026
+
+Open Ended Schemes(Equity Schemes - Flexi Cap Fund)
+
+Axis Mutual Fund
+
+141925;INF846K01B28;-;Axis Flexi Cap Fund;Direct Plan;Growth Option;32.29;23-Nov-2026
+141926;INF846K01B02;INF846K01B10;Axis Flexi Cap Fund;Direct Plan;IDCW Option;19.98;23-Nov-2026
+141927;INF846K01B51;-;Axis Flexi Cap Fund;Regular Plan;Growth Option;28.85;23-Nov-2026
+141928;INF846K01B36;INF846K01B44;Axis Flexi Cap Fund;Regular Plan;IDCW Option;18.03;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+112090;INF174K01336;-;Kotak Flexi Cap Fund;Regular Plan;Growth;87.367;23-Nov-2026
+120166;INF174K01LS2;-;Kotak Flexi Cap Fund;Direct Plan;Growth;99.537;23-Nov-2026
+112089;INF174K01351;INF174K01344;Kotak Flexi Cap Fund;Regular Plan;Payout of Income Distribution cum capital withdrawal option- Direct;52.756;23-Nov-2026
+120165;INF174K01LQ6;INF174K01LR4;Kotak Flexi Cap Fund;Direct Plan;Payout of Income Distribution cum capital withdrawal option- Direct;60.788;23-Nov-2026
+
+Open Ended Schemes(Equity Schemes - Focused Fund)
+
+Axis Mutual Fund
+
+120468;INF846K01CQ8;-;Axis Focused Fund;Direct Plan;Growth Option;67.04;23-Nov-2026
+120467;INF846K01CO3;INF846K01CP0;Axis Focused Fund;Direct Plan;IDCW Option;34.12;23-Nov-2026
+117560;INF846K01CH7;-;Axis Focused Fund;Regular Plan;Growth Option;57.40;23-Nov-2026
+117559;INF846K01CI5;INF846K01CJ3;Axis Focused Fund;Regular Plan;IDCW Option;18.92;23-Nov-2026
+UTI Mutual Fund
+
+149091;INF789F1AVA3;-;UTI Focused Fund (30 stocks);Direct Plan;Growth;17.6406;23-Nov-2026
+149093;INF789F1AVB1;-;UTI Focused Fund (30 stocks);Direct Plan;IDCW;17.6402;23-Nov-2026
+149090;INF789F1AUY5;-;UTI Focused Fund (30 stocks);Regular Plan;Growth;16.3335;23-Nov-2026
+149092;INF789F1AUZ2;-;UTI Focused Fund (30 stocks);Regular Plan;IDCW;16.3335;23-Nov-2026
+
+Open Ended Schemes(Equity Schemes - Large & Mid Cap Fund)
+
+Axis Mutual Fund
+
+145110;INF846K01J46;-;Axis Large & Mid Cap Fund;Direct Plan;Growth Option;39.76;23-Nov-2026
+145109;INF846K01J53;INF846K01J61;Axis Large & Mid Cap Fund;Direct Plan;IDCW Option;26.68;23-Nov-2026
+145112;INF846K01J79;-;Axis Large & Mid Cap Fund;Regular Plan;Growth Option;35.58;23-Nov-2026
+145111;INF846K01J87;INF846K01J95;Axis Large & Mid Cap Fund;Regular Plan;IDCW Option;20.75;23-Nov-2026
+Kotak Mahindra Mutual Fund
+
+120158;INF174K01LF9;-;Kotak Large & Mid Cap Fund;Direct Plan;Growth;416.662;23-Nov-2026
+103234;INF174K01187;-;Kotak Large & Mid Cap Fund;Regular Plan;Growth;358.006;23-Nov-2026
+120157;INF174K01LG7;INF174K01LH5;Kotak Large & Mid Cap Fund;Direct Plan;IDCW;73.523;23-Nov-2026
+103233;INF174K01203;INF174K01195;Kotak Large & Mid Cap Fund;Regular Plan;IDCW;62.459;23-Nov-2026
+
+Open Ended Schemes(Equity Schemes - Mid Cap Fund)
+
+Kotak Mahindra Mutual Fund
+
+119774;INF174K01LU8;INF174K01LV6;Kotak Mid Cap Fund;Direct Plan;IDCW - Payout & Re-investment of Income Distribution cum capital withdrawal option;98.593;23-Nov-2026
+119775;INF174K01LT0;-;Kotak Mid Cap Fund;Direct Plan;Growth;165.485;23-Nov-2026
+104908;INF174K01DS9;-;Kotak Mid Cap Fund;Regular Plan;Growth;141.055;23-Nov-2026
+104907;INF174K01DU5;INF174K01DT7;Kotak Mid Cap Fund;Regular Plan;IDCW - Payout & Re-investment of Income Distribution cum capital withdrawal option;77.471;23-Nov-2026
+
+Open Ended Schemes(Equity Schemes - Small Cap Fund)
+
+Axis Mutual Fund
+
+125354;INF846K01K35;-;Axis Small Cap Fund;Direct Plan;Growth Option;135.11;23-Nov-2026
+125351;INF846K01K43;INF846K01K50;Axis Small Cap Fund;Direct Plan;IDCW Option;54.50;23-Nov-2026
+125350;INF846K01K01;-;Axis Small Cap Fund;Regular Plan;Growth Option;115.36;23-Nov-2026
+125352;INF846K01K19;INF846K01K27;Axis Small Cap Fund;Regular Plan;IDCW Option;45.94;23-Nov-2026
+UTI Mutual Fund
+
+148618;INF789F1AUQ1;-;UTI Small Cap Fund;Direct Plan;Growth;29.0703;23-Nov-2026
+148619;INF789F1AUR9;-;UTI Small Cap Fund;Direct Plan;IDCW;29.0703;23-Nov-2026
+148617;INF789F1AUO6;-;UTI Small Cap Fund;Regular Plan;Growth;26.6198;23-Nov-2026
+148616;INF789F1AUP3;-;UTI Small Cap Fund;Regular Plan;IDCW;26.6196;23-Nov-2026
+
+Open Ended Schemes(Equity Schemes - Thematic Fund)
+
+Axis Mutual Fund
+
+151368;INF846K016N4;-;Axis Business Cycles Fund;Direct Plan;Growth Option;18.21;23-Nov-2026
+151369;INF846K017N2;INF846K018N0;Axis Business Cycles Fund;Direct Plan;IDCW Option;16.79;23-Nov-2026
+151366;INF846K019N8;-;Axis Business Cycles Fund;Regular Plan;Growth Option;17.37;23-Nov-2026
+151367;INF846K010O5;INF846K011O3;Axis Business Cycles Fund;Regular Plan;IDCW Option;16.02;23-Nov-2026
+152805;INF846K013X0;-;Axis Consumption Fund;Direct Plan;Growth Option;9.90;23-Nov-2026
+Axis Mutual Fund
+
+152803;INF846K014X8;INF846K015X5;Axis Consumption Fund;Direct Plan;IDCW Option;9.90;23-Nov-2026
+152804;INF846K010X6;-;Axis Consumption Fund;Regular Plan;Growth Option;9.61;23-Nov-2026
+152806;INF846K011X4;INF846K012X2;Axis Consumption Fund;Regular Plan;IDCW Option;9.61;23-Nov-2026
+152202;INF846K016S3;-;Axis India Manufacturing Fund;Direct Plan;Growth Option;16.83;23-Nov-2026
+152204;INF846K017S1;INF846K018S9;Axis India Manufacturing Fund;Direct Plan;IDCW Option;16.83;23-Nov-2026
+Axis Mutual Fund
+
+152205;INF846K013S0;-;Axis India Manufacturing Fund;Regular Plan;Growth Option;16.18;23-Nov-2026
+152203;INF846K014S8;INF846K015S5;Axis India Manufacturing Fund;Regular Plan;IDCW Option;16.18;23-Nov-2026
+148634;INF846K01X71;-;Axis Innovation Fund;Direct Plan;Growth Option;23.33;23-Nov-2026
+148632;INF846K01X89;INF846K01X97;Axis Innovation Fund;Direct Plan;IDCW Option;19.54;23-Nov-2026
+148631;INF846K01Y05;-;Axis Innovation Fund;Regular Plan;Growth Option;21.70;23-Nov-2026
+Axis Mutual Fund
+
+148633;INF846K01Y13;INF846K01Y21;Axis Innovation Fund;Regular Plan;IDCW Option;18.16;23-Nov-2026
+153083;INF846K011Z9;-;Axis Momentum Fund;Direct Plan;Growth Option;9.34;23-Nov-2026
+153084;INF846K013Z5;INF846K015Z0;Axis Momentum Fund;Direct Plan;IDCW Option;9.34;23-Nov-2026
+153085;INF846K010Z1;-;Axis Momentum Fund;Regular Plan;Growth Option;9.07;23-Nov-2026
+153082;INF846K012Z7;INF846K014Z3;Axis Momentum Fund;Regular Plan;IDCW Option;9.07;23-Nov-2026
+Axis Mutual Fund
+
+148993;INF846K01Z87;-;Axis Quant Fund;Direct Plan;Growth Option;17.21;23-Nov-2026
+148994;INF846K01Z95;INF846K010A4;Axis Quant Fund;Direct Plan;IDCW Option;15.87;23-Nov-2026
+148992;INF846K011A2;-;Axis Quant Fund;Regular Plan;Growth Option;15.81;23-Nov-2026
+148995;INF846K012A0;INF846K013A8;Axis Quant Fund;Regular Plan;IDCW Option;14.58;23-Nov-2026
+153624;INF846KA1168;-;Axis Services Opportunities Fund;Direct Plan;Growth Option;10.25;23-Nov-2026
+Axis Mutual Fund
+
+153622;INF846KA1176;INF846KA1184;Axis Services Opportunities Fund;Direct Plan;IDCW Option;10.25;23-Nov-2026
+153621;INF846KA1135;-;Axis Services Opportunities Fund;Regular Plan;Growth Option;10.06;23-Nov-2026
+153623;INF846KA1143;INF846KA1150;Axis Services Opportunities Fund;Regular Plan;IDCW Option;10.06;23-Nov-2026
+UTI Mutual Fund
+
+120780;INF789F01VF3;-;UTI - India Consumer Fund;Direct Plan;Growth;64.9426;23-Nov-2026
+120781;INF789F01VG1;INF789F01VH9;UTI - India Consumer Fund;Direct Plan;IDCW;57.0123;23-Nov-2026
+106425;INF789F01CE6;-;UTI - India Consumer Fund;Regular Plan;Growth;59.3443;23-Nov-2026
+106426;INF789F01CF3;INF789F01CG1;UTI - India Consumer Fund;Regular Plan;IDCW;51.8751;23-Nov-2026
+120730;INF789F01SF9;INF789F01SG7;UTI - Transportation and Logistics Fund;Direct Plan;IDCW;163.9213;23-Nov-2026
+UTI Mutual Fund
+
+102397;INF789F01273;INF789F01281;UTI - Transportation and Logistics Fund;Regular Plan;IDCW;140.6052;23-Nov-2026
+102398;INF789F01299;-;UTI - Transportation and Logistics Fund;Regular Plan;Growth;304.9279;23-Nov-2026
+120731;INF789F01SH5;-;UTI - Transportation and Logistics Fund;Direct Plan;Growth;354.4257;23-Nov-2026
+152087;INF789F1AZA4;-;UTI Innovation Fund;Direct Plan;Growth;11.5326;23-Nov-2026
+152089;INF789F1AZB2;-;UTI Innovation Fund;Direct Plan;IDCW;11.5326;23-Nov-2026
+UTI Mutual Fund
+
+152086;INF789F1AYY7;-;UTI Innovation Fund;Regular Plan;Growth;11.0435;23-Nov-2026
+152088;INF789F1AYZ4;-;UTI Innovation Fund;Regular Plan;IDCW;11.0435;23-Nov-2026
+153204;INF789F1AA98;-;UTI Quant Fund;Direct Plan;Growth;10.6995;23-Nov-2026
+153205;INF789F1AA80;-;UTI Quant Fund;Regular Plan;Growth;10.3901;23-Nov-2026
+
+Open Ended Schemes(Hybrid Scheme - Multi Asset Allocation)
+
+Kotak Mahindra Mutual Fund
+
+152064;INF174KA1PD4;-;Kotak Multi Asset Allocation Fund;Direct Plan;Growth Option;16.17;23-Nov-2026
+152063;INF174KA1PE2;INF174KA1PF9;Kotak Multi Asset Allocation Fund;Direct Plan;IDCW Option;15.217;23-Nov-2026
+152065;INF174KA1PA0;-;Kotak Multi Asset Allocation Fund;Regular Plan;Growth Option;15.504;23-Nov-2026
+152066;INF174KA1PB8;INF174KA1PC6;Kotak Multi Asset Allocation Fund;Regular Plan;IDCW Option;14.591;23-Nov-2026
+Sundaram Mutual Fund
+
+152314;INF903JA1LK9;-;Sundaram Multi Asset Allocation Fund;Direct Plan;GROWTH;13.4700;23-Nov-2026
+152316;INF903JA1LL7;-;Sundaram Multi Asset Allocation Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.8050;23-Nov-2026
+152312;-;INF903JA1LM5;Sundaram Multi Asset Allocation Fund;Direct Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.8050;23-Nov-2026
+152311;INF903JA1LH5;-;Sundaram Multi Asset Allocation Fund;Regular Plan;GROWTH;12.9146;23-Nov-2026
+152315;INF903JA1LI3;-;Sundaram Multi Asset Allocation Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.2770;23-Nov-2026
+Sundaram Mutual Fund
+
+152313;-;INF903JA1LJ1;Sundaram Multi Asset Allocation Fund;Regular Plan;IDCW (Income Distribution CUM Capital Withdrawal);12.2770;23-Nov-2026
+
+Open Ended Schemes(Hybrid Schemes - Multi Asset Allocation Fund)
+
+Axis Mutual Fund
+
+120524;INF846K01EV4;-;Axis Multi Asset Allocation Fund;Direct Plan;Growth Option Option;53.0149;23-Nov-2026
+120523;INF846K01ET8;INF846K01EU6;Axis Multi Asset Allocation Fund;Direct Plan;Monthly IDCW Option;27.1577;23-Nov-2026
+113064;INF846K01768;-;Axis Multi Asset Allocation Fund;Regular Plan;Growth Option;45.0590;23-Nov-2026
+113065;INF846K01776;INF846K01784;Axis Multi Asset Allocation Fund;Regular Plan;Monthly IDCW Option;19.1423;23-Nov-2026
+UTI Mutual Fund
+
+120760;INF789F01VE6;-;UTI Multi Asset Allocation Fund;Direct Plan;Growth;87.4899;23-Nov-2026
+120761;INF789F01VC0;INF789F01VD8;UTI Multi Asset Allocation Fund;Direct Plan;IDCW;34.0819;23-Nov-2026
+111599;INF789F01AP6;-;UTI Multi Asset Allocation Fund;Regular Plan;Growth;77.7724;23-Nov-2026
+111602;INF789F01AN1;INF789F01AO9;UTI Multi Asset Allocation Fund;Regular Plan;IDCW;28.8315;23-Nov-2026

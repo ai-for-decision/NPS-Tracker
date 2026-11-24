@@ -26,6 +26,7 @@ from python_calamine import CalamineWorkbook
 
 from nps import config
 from nps.db import DB
+from nps.parsers import mf_portfolio
 from nps.parsers.mf_portfolio import AS_OF, NEVER
 from nps.parsers.pf_sheet import LayoutUnknown, isin_valid, read
 
@@ -51,7 +52,8 @@ INDEX_TITLES: list[tuple[str, re.Pattern]] = [
     ("Nifty Chemicals", re.compile(r"\bnifty\s+chemicals\b", re.I)),
 ]
 NOT_A_TRACKER = re.compile(r"\bfof\b|fund\s+of\s+funds?|equal\s+weight|\bex[\s-]+bank", re.I)
-RATING_LIKE = re.compile(r"^(crisil|icra|care|ind|fitch|brickwork|acuite|sov|sovereign|a1\+|aaa|aa|unrated)\b", re.I)
+RATING_LIKE = re.compile(r"^(crisil|icra|care|ind|fitch|brickwork|acuite|sov|sovereign|a1\+|aaa|aa|unrated)\b"
+                         r"|^(not applicable|n\.?a\.?|nil|-+)$", re.I)  # ratings and placeholders are not industries
 
 
 def is_equity_isin(isin: str) -> bool:
@@ -79,13 +81,14 @@ class ScanResult:
 
 def scan_workbook(content: bytes) -> tuple[list[dict], list[dict], int]:
     """(index member rows, industry observations, sheets read) from one MF disclosure workbook."""
-    try:
-        wb = CalamineWorkbook.from_filelike(io.BytesIO(content))
-    except Exception:
-        return [], [], 0
     members, inds, n = [], [], 0
-    for name in wb.sheet_names:
-        rows = wb.get_sheet_by_name(name).to_python()
+    candidates = []
+    for _member, data in mf_portfolio.workbooks(content):  # DSP / UTI publish zips; UTI stacks schemes in one sheet
+        try:
+            candidates += mf_portfolio.sheets(CalamineWorkbook.from_filelike(io.BytesIO(data)))
+        except Exception:
+            continue
+    for name, rows in candidates:
         try:
             ps = read(name, rows, AS_OF, NEVER, NEVER)
         except (LayoutUnknown, ValueError, IndexError, TypeError):
@@ -117,7 +120,7 @@ def refresh(db: DB) -> dict:
         files = c.execute(sa.select(t.raw_file.c.id, t.raw_file.c.path).where(t.raw_file.c.source.like("mf\\_%", escape="\\"))
                           .order_by(t.raw_file.c.id)).all()
         cur = {x.isin: x for x in c.execute(sa.select(t.security_industry))}
-    todo = [f for f in files if f.id not in done and re.search(r"\.(xlsx?|xlsm)$", f.path, re.I)]
+    todo = [f for f in files if f.id not in done and re.search(r"\.(xlsx?|xlsm|zip)$", f.path, re.I)]
     res = ScanResult()
     obs: dict[str, dict[date, Counter]] = defaultdict(lambda: defaultdict(Counter))  # counted case-blind
     spelling: dict[str, Counter] = defaultdict(Counter)  # case-folded industry -> spellings seen

@@ -153,7 +153,8 @@ test.describe("Tracker default sort and sector layout", () => {
     expect(find(/AXIS BANK/i)?.group).toBe("Nifty Bank");
     expect(find(/KOTAK MAHINDRA BANK/i)?.basis).toMatch(/^in Nifty (Private )?Bank/);
     expect(find(/HINDUSTAN UNILEVER/i)?.group).toBe("Nifty FMCG");
-    expect(find(/HINDUSTAN UNILEVER/i)?.basis).toBe("by industry: Diversified FMCG");
+    // a constituent per DSP's Nifty FMCG ETF holdings (or, without that list, by SEBI industry)
+    expect(find(/HINDUSTAN UNILEVER/i)?.basis).toMatch(/^(in Nifty FMCG|by industry: Diversified FMCG)$/);
     expect(find(/INFOSYS/i)?.group).toBe("Nifty IT");
     // non-equity lines keep their own groups
     expect(rows.filter((r) => /TREPS/i.test(r.name)).every((r) => r.group === "Cash, TREPS & NCA")).toBeTruthy();
@@ -164,7 +165,7 @@ test.describe("Tracker default sort and sector layout", () => {
     expect(bySector.size).toBeGreaterThan(10);
     await expect(page.locator("tr[data-testid=group-row]", { hasText: "Nifty Bank" })).toContainText("in the index");
     await expect(page.locator("tr[data-testid=group-row]", { hasText: "Capital Goods" })).toContainText("no Nifty sector index");
-    await expect(page.locator("tr[data-testid=group-row]", { hasText: "Nifty FMCG" })).toContainText("index list not available");
+    await expect(page.locator("tr[data-testid=group-row]", { hasText: "Nifty Energy" })).toContainText("index list not available");
     await expect(page.getByTestId("grand-total")).toContainText("✓");
     expect(errors).toEqual([]);
   });

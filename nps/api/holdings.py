@@ -6,6 +6,7 @@ The browser only formats them.
 
 from __future__ import annotations
 
+import json
 import re
 from collections import defaultdict
 from datetime import date
@@ -18,8 +19,8 @@ from nps.compute.holding_change import prev_month
 from nps.compute.sectors import SECTOR_ORDER, SectorBook
 from nps.db import DB
 
-GROUP_ORDER = ["Equity", "REIT / InvIT", "Equity ETFs & funds", "Gold & silver ETFs", "Liquid & overnight funds",
-               "Cash, TREPS & NCA", "Unclassified"]
+GROUP_ORDER = ["Equity", "Foreign equity & funds", "Derivatives", "REIT / InvIT", "Equity ETFs & funds", "Gold & silver ETFs",
+               "Gold & silver (commodity)", "Government securities", "Corporate debt & money market", "Liquid & overnight funds", "Cash, TREPS & NCA", "Unclassified"]
 _GOLD = re.compile(r"\b(gold|silver)\b", re.I)
 _LIQUID = re.compile(r"liquid|overnight|money[- ]market|treasury|not itemised", re.I)
 
@@ -38,6 +39,16 @@ def category(asset_type: str, name: str) -> str:
         return "Equity ETFs & funds"
     if asset_type in ("treps_repo", "cash_nca"):
         return "Cash, TREPS & NCA"
+    if asset_type == "govt_security":
+        return "Government securities"
+    if asset_type == "debt":
+        return "Corporate debt & money market"
+    if asset_type in ("foreign_equity", "foreign_fund"):
+        return "Foreign equity & funds"
+    if asset_type == "derivative":
+        return "Derivatives"
+    if asset_type == "commodity":
+        return "Gold & silver (commodity)"
     return "Unclassified"
 
 
@@ -67,7 +78,8 @@ def router(db_dep) -> APIRouter:
             fl = c.execute(sa.select(t.portfolio_file.c.scheme_key, t.portfolio_file.c.month, t.portfolio_file.c.reason)
                            .where(t.portfolio_file.c.status == "loaded", t.portfolio_file.c.reason.like("loaded with flag%"))).all()
             meta = {row.scheme_key: row for row in c.execute(
-                sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
+                sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.scheme.c.category, t.scheme.c.display_name,
+                          t.pension_fund.c.short_name, t.pension_fund.c.name)
                 .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
         out = defaultdict(lambda: {"months": [], "quarantined": [], "flagged": []})
         for s in sms:
@@ -79,7 +91,10 @@ def router(db_dep) -> APIRouter:
         res = []
         for sk, v in out.items():
             m = meta.get(sk)
-            res.append({"scheme_key": sk, "pf": (m.short_name or m.name) if m else sk, "family": m.family if m else "", **v})
+            res.append({"scheme_key": sk, "pf": (m.short_name or m.name) if m else sk, "family": m.family if m else "",
+                        "universe": "mf" if sk.startswith("MF") else "nps",
+                        "category": (m.category if m and m.category else ("NPS " + m.family.title().replace("Scheme ", "") if m else "")),
+                        "display_name": (m.display_name if m and m.display_name else None), **v})
         return sorted(res, key=lambda x: (x["pf"], x["family"]))
 
     @r.get("/tracker")
@@ -104,6 +119,14 @@ def router(db_dep) -> APIRouter:
             spark_rows = c.execute(sa.select(m.c.instrument_id, m.c.month, m.c.w_e6).where(m.c.scheme_key == scheme)
                                    .order_by(m.c.month)).all()
             book = SectorBook(c, t)
+            basis = {}
+            for x in c.execute(sa.select(t.scheme_month.c.month, t.portfolio_file.c.checks_json)
+                               .join(t.portfolio_file, t.portfolio_file.c.id == t.scheme_month.c.portfolio_file_id)
+                               .where(t.scheme_month.c.scheme_key == scheme, t.scheme_month.c.month.in_(ms))):
+                try:
+                    basis[_d(x.month)] = json.loads(x.checks_json or "{}").get("derivative_basis", "all")
+                except ValueError:
+                    basis[_d(x.month)] = "all"
             fam = c.execute(sa.select(t.scheme.c.family, t.pension_fund.c.short_name).join(
                 t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id).where(t.scheme.c.scheme_key == scheme)).first()
         latest = ms[-1]
@@ -158,8 +181,18 @@ def router(db_dep) -> APIRouter:
         sector_order = SECTOR_ORDER + [g for g in GROUP_ORDER if g != "Equity"]
         totals = subtotals("group", GROUP_ORDER)
         sector_totals = subtotals("sector", sector_order)
-        grand = {mo.isoformat(): {"w": round(sum(v["w"] for g in totals.values() for k, v in g.items() if k == mo.isoformat()), 6),
-                                  "aum": _rs(aum), "as_of": as_of} for (mo, as_of, aum) in window}
+        # the fund's own basis (C8): derivative legs its GRAND TOTAL leaves out are left out of the reconciliation too
+        def counted(i: dict, k: str, mo: date) -> bool:
+            b = basis.get(mo, "all")
+            if i["group"] != "Derivatives" or b == "all":
+                return True
+            return b == "short_excluded" and (i["cells"][k]["v"] or 0) >= 0
+
+        grand = {}
+        for (mo, as_of, aum) in window:
+            k = mo.isoformat()
+            ws = [i["cells"][k]["w"] for i in items if k in i["cells"] and i["cells"][k]["w"] is not None and counted(i, k, mo)]
+            grand[k] = {"w": round(sum(ws), 6), "aum": _rs(aum), "as_of": as_of, "derivative_basis": basis.get(mo, "all")}
         # per-month fund summary: AUM, change vs previous loaded month, NAV return, money traded
         aum_by = {mo: aum for (mo, _a, aum) in loaded}
         stats = {}
@@ -253,11 +286,15 @@ def router(db_dep) -> APIRouter:
             for x in sms:
                 by_month[_d(x.month)].add(x.scheme_key)
             complete = sorted(mo for mo, ks in by_month.items() if set(chosen) <= ks)
+            months_any = sorted(mo for mo, ks in by_month.items() if set(chosen) & ks)
             if month is None:
-                if not complete:
-                    return {"month": None, "complete_months": [], "schemes": [], "rows": [],
-                            "note": "no month in which every chosen scheme is loaded"}
-                month = complete[-1]
+                if complete:
+                    month = complete[-1]
+                elif months_any:  # no month has every chosen fund: the month that has the most, latest first;
+                    month = max(months_any, key=lambda mo: (len(set(chosen) & by_month[mo]), mo))  # the rest are named
+                else:
+                    return {"month": None, "complete_months": [], "months": [], "schemes": [], "rows": [],
+                            "note": "no month in which any chosen scheme is loaded"}
             q = (sa.select(m, t.instrument.c.name, t.instrument.c.isin, t.instrument.c.industry)
                  .join(t.instrument, t.instrument.c.instrument_id == m.c.instrument_id)
                  .where(m.c.month == month, m.c.flow_paise.is_not(None), m.c.flow_paise != 0, m.c.scheme_key.in_(chosen)))
@@ -274,8 +311,9 @@ def router(db_dep) -> APIRouter:
         missing = sorted(set(chosen) - by_month.get(month, set()))
         label = lambda k: {"scheme": k, "pf": (names[k].short_name or names[k].name) if k in names else k,
                            "family": names[k].family if k in names else ""}
-        return {"month": month, "complete_months": complete, "schemes": [label(k) for k in available], "chosen": chosen,
-                "note": None if not missing else f"{len(missing)} chosen scheme(s) not loaded for this month",
+        return {"month": month, "complete_months": complete, "months": months_any, "schemes": [label(k) for k in available],
+                "chosen": chosen, "missing_schemes": missing,
+                "note": None if not missing else f"{len(missing)} chosen scheme(s) not loaded for this month (left out, never mixed with another month)",
                 "rows": [{**label(x.scheme_key), "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin,
                           "industry": x.industry, "status": x.status, "negligible_base": bool(x.negligible_base),
                           "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise), "v": _rs(x.v_paise),

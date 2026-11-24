@@ -1,5 +1,6 @@
 "use client";
 
+import { FundPicker } from "@/components/FundPicker";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { monthLabel, rupees, useNumMode } from "@/lib/money";
@@ -76,14 +77,14 @@ function AnalyticsInner() {
     <div>
       <PageHeader title="Overlap & metrics" subtitle={<>How alike the funds are, and how each one is built · {data?.month ? <b className="text-fg font-medium">{monthLabel(data.month)}</b> : "—"}</>}>
         <Segmented label="Universe" value={universe} onChange={(v) => setParam({ u: v === "nps" ? null : v, f: null, month: null })}
-          options={[{ value: "nps", label: "NPS E Tier I" }, { value: "mf", label: "Small-cap MFs (demo)" }]} />
+          options={[{ value: "nps", label: "NPS E Tier I" }, { value: "mf", label: "Mutual funds" }]} />
       </PageHeader>
 
       <HowTo items={[{ k: "overlap" }, { k: "hhi" }, { k: "top10" }, { k: "turnover" }, { k: "capMix" }, { k: "sameMonth" }]} />
 
       <div className="card p-3 mb-3 flex flex-wrap items-center gap-2">
-        <MultiSelect label="Funds" allLabel="All funds" options={(data?.available ?? []).map((s) => ({ value: s.scheme, label: s.pf, hint: s.family }))}
-          selected={fundSel} onChange={(s) => setParam({ f: [...s].join(",") || null, month: null })} searchable={false} />
+        <FundPicker mode="multi" label="Funds" allLabel="All funds" universe={universe} allowed={(data?.available ?? []).map((s) => s.scheme)}
+          value={fundSel} onChange={(s) => setParam({ f: [...s].join(",") || null, month: null })} />
         <select aria-label="Month" value={month || data?.month || ""} onChange={(e) => setParam({ month: e.target.value })} className="input">
           {(data?.complete_months ?? []).slice().reverse().map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
         </select>

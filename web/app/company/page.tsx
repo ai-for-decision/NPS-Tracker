@@ -98,7 +98,7 @@ function CompanyInner() {
     <div>
       <PageHeader title="Company holders" subtitle="Which funds own a company, how much, and how that changed month by month">
         <Segmented label="Universe" value={universe} onChange={(v) => setParam({ u: v === "nps" ? null : v, id: null })}
-          options={[{ value: "nps", label: "NPS E Tier I" }, { value: "mf", label: "Small-cap MFs (demo)" }]} />
+          options={[{ value: "nps", label: "NPS E Tier I" }, { value: "mf", label: "Mutual funds" }]} />
         <label className="text-[13px] text-muted flex items-center gap-1.5">Months
           <select aria-label="Months shown" value={nMonths} onChange={(e) => setParam({ m: e.target.value === "4" ? null : e.target.value })} className="input">
             {[3, 4, 6, 12].map((n) => <option key={n}>{n}</option>)}

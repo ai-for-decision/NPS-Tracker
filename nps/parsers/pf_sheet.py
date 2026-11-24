@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 
-_ISIN_SHAPE = re.compile(r"^IN[A-Z0-9]{9}\d$")
+_ISIN_SHAPE = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")  # any country (MF multi-asset funds hold foreign stocks)
 
 
 def isin_valid(code: str) -> bool:
@@ -80,6 +80,7 @@ class ParsedSheet:
     grand_total: Total
     nav: Decimal | None = None
     notes: list[str] = field(default_factory=list)
+    flags: list[str] = field(default_factory=list)  # parser decisions the operator should see (shown with the load)
     value_header: str = ""
     weight_header: str = ""
 
@@ -89,7 +90,7 @@ HEADER_KEYS = {
     "name": re.compile(r"^(particulars|name of (the )?instrument|security name|name of (the )?security)", re.I),
     "industry": re.compile(r"^industry", re.I),
     "quantity": re.compile(r"^quantity", re.I),
-    "value": re.compile(r"market\s*(/\s*fair\s*)?value", re.I),
+    "value": re.compile(r"market[\s-]*(/\s*fair\s*)?value", re.I),
     "weight": re.compile(r"%\s*(of\s*portfolio|to\s*(nav|net\s*assets|aum))", re.I),
     "rating": re.compile(r"^rating", re.I),
 }
@@ -119,7 +120,7 @@ def parse_date(v) -> date | None:
         return v.date()
     if isinstance(v, date):
         return v
-    s = str(v).strip()
+    s = re.sub(r"\b([A-Za-z])([A-Za-z]{2,8})\b", lambda m: m.group(1).upper() + m.group(2).lower(), str(v).strip())  # 'MAY 31, 2026'
     for pat, fmt in [(r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"), (r"\d{2}-\d{2}-\d{4}", "%d-%m-%Y"),
                      (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"), (r"[A-Z][a-z]{2} \d{1,2},\s?\d{4}", "%b %d,%Y"),
                      (r"[A-Z][a-z]{3,8} \d{1,2},\s?\d{4}", "%B %d,%Y"), (r"\d{2}-[A-Za-z]{3}-\d{4}", "%d-%b-%Y")]:

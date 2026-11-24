@@ -1,0 +1,37 @@
+# Which mutual funds the tracker follows (operator request, 24 Nov 2026). Edit this file to add or remove;
+# schemes and AMFI codes are looked up in AMFI's NAVAll.txt on every run, never typed in by hand.
+categories:            # short tag shown in the UI : AMFI category pattern (AMFI uses old and new SEBI names side by side)
+  Focused:    {amfi: "^focused fund$"}
+  LM:         {amfi: "^large & mid cap fund$", label: "Large & Mid"}
+  Flexi:      {amfi: "^flexi cap fund$"}
+  Mid:        {amfi: "^mid cap fund$"}
+  Small:      {amfi: "^small cap fund$"}
+  Innovation: {amfi: "sectoral|thematic", name: "innovation", exclude: "fund of funds?|\\bfof\\b|overseas|global"}
+  Multi:      {amfi: "^multi asset allocation( fund)?$", label: "Multi Asset"}
+amcs:                  # as AMFI names them
+  - Axis Mutual Fund
+  - SBI Mutual Fund
+  - Trust Mutual Fund
+  - Quantum Mutual Fund
+  - Helios Mutual Fund
+  - Bajaj Finserv Mutual Fund
+  - DSP Mutual Fund
+  - quant Mutual Fund
+  - HSBC Mutual Fund
+  - Invesco Mutual Fund
+  - Kotak Mahindra Mutual Fund
+  - ICICI Prudential Mutual Fund
+  - UTI Mutual Fund
+  - Union Mutual Fund
+  - Bank of India Mutual Fund
+  - Sundaram Mutual Fund
+  - LIC Mutual Fund
+  - PPFAS Mutual Fund
+  - Canara Robeco Mutual Fund
+  - PGIM India Mutual Fund
+  - AlphaGrep Mutual Fund
+  - Bandhan Mutual Fund
+  # already loaded for the small-cap demo; kept
+  - Nippon India Mutual Fund
+  - Baroda BNP Paribas Mutual Fund
+  - Groww Mutual Fund

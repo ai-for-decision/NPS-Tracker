@@ -63,7 +63,8 @@ test.describe("My portfolio (look-through)", () => {
   test("save, reopen and delete a portfolio (stored in the database)", async ({ page, request, errors }) => {
     const name = `e2e ${Date.now()}`;
     await page.goto("/portfolio");
-    await page.getByLabel("Scheme 1").selectOption(LIC);
+    await page.getByLabel("Scheme 1").click();
+    await page.getByTestId("fund-picker-panel").locator(`[data-key="${LIC}"]`).click();
     await page.getByLabel("Amount 1").fill("250000");
     await page.getByLabel("Portfolio name").fill(name);
     await page.getByRole("button", { name: "Save" }).click();
@@ -84,7 +85,9 @@ test.describe("My portfolio (look-through)", () => {
     await page.goto("/portfolio");
     await page.getByRole("button", { name: "Try an example" }).click();
     await page.getByTestId("lt-row").first().waitFor();
-    await expect(page.getByLabel("Scheme 2").locator(`option[value="${LIC}"]`)).toBeDisabled();
+    await page.getByLabel("Scheme 2").click();
+    await expect(page.getByTestId("fund-picker-panel").locator(`[data-key="${LIC}"]`)).toBeDisabled();
+    await page.keyboard.press("Escape");
     await page.getByLabel("Remove row 3").click();
     await expect(page.getByTestId("overlap-row")).toHaveCount(1);
     await expect(page.getByText("₹9.00 L").first()).toBeVisible();

@@ -69,15 +69,7 @@ def identify(content: bytes) -> tuple[str, str] | None:
         return "pf", hits.pop()
     if len(hits) > 1:
         return None
-    from nps.sources import mf
-
-    for f in mf.FUNDS:
-        try:
-            mf_portfolio.find_sheet(wb, f.scheme)
-            return "mf", f.key
-        except LayoutUnknown:
-            continue
-    return None
+    return "mf?", ""  # decided against the funds set up in the DB (see ingest)
 
 
 def _move(p: Path, sub: str, note: str | None = None) -> Path:
@@ -101,6 +93,17 @@ def ingest(db: DB, inbox: Path | None = None) -> InboxResult:
         resp = httpx.Response(200, content=content, request=httpx.Request("GET", p.as_uri()),
                               headers={"content-type": "application/octet-stream"})
         who = identify(content)
+        mf_hits = []
+        if who and who[0] == "mf?":
+            from nps.jobs import mf as mfjob
+
+            for a, sk, fam, pat in mfjob.known_schemes(db):
+                try:
+                    mf_portfolio.parse(content, pat)
+                    mf_hits.append((a, sk, fam, pat))
+                except LayoutUnknown:
+                    continue
+            who = ("mf", mf_hits[0][0].key) if mf_hits and len({h[0].key for h in mf_hits}) == 1 else None
         stored = raw_store.store(db, f"inbox_{who[1]}" if who else "inbox_unknown", resp)
         if who is None:
             why = "Could not tell which fund this file belongs to (no recognised 'Name of the Pension Fund' label or fund sheet)."
@@ -114,12 +117,8 @@ def ingest(db: DB, inbox: Path | None = None) -> InboxResult:
             if kind == "pf":
                 load_file(db, key, stored, FAMILY, s)
             else:
-                from nps.jobs import mf as mfjob
-                from nps.sources import mf
-
-                f = mf.BY_KEY[key]
-                load_parsed(db, f.key, f.key, stored, mfjob.scheme_key(f), mfjob.FAMILY,
-                            mf_portfolio.parse(content, f.scheme), mf_portfolio.PARSER_VERSION, s)
+                for a, sk, fam, pat in mf_hits:  # an all-schemes workbook loads every fund we follow in it
+                    load_parsed(db, a.key, a.key, stored, sk, fam, mf_portfolio.parse(content, pat), mf_portfolio.PARSER_VERSION, s)
         except LayoutUnknown as e:
             s.quarantined.append(f"layout: {e}")
         if s.quarantined:

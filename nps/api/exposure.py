@@ -23,7 +23,7 @@ from nps.compute.sectors import SectorBook
 from nps.db import DB
 from nps.sources.amfi_mcap import class_for_month
 
-SECURITY = ("equity", "preference", "reit_invit", "mf_unit", "unclassified")
+SECURITY = ("equity", "preference", "reit_invit", "mf_unit", "unclassified", "foreign_equity", "foreign_fund")
 
 
 def _d(x):
