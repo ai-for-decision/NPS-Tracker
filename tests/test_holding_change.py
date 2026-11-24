@@ -100,3 +100,13 @@ def test_previous_month_not_loaded_is_never_called_new():
         r = change_row(K, cur(10, 500), None, held_before, D(0), None, None)
         assert r["status"] == "NA" and r["notes"] == "previous month not loaded"
         assert r["flow_paise"] is None
+
+
+
+def test_quantity_missing_in_one_month_is_na_not_a_guess():
+    no_q_now = mk(OCT, date(2026, 10, 30), "1100000", {K: Pos(None, D(500), 2, 11)})
+    no_q_before = mk(SEP, date(2026, 9, 30), "1000000", {K: Pos(None, D(400), 1, 10)})
+    r = change_row(K, no_q_now, prev(100, 5000), False, D(0), None, None)
+    assert r["status"] == "NA" and r["notes"] == "quantity not disclosed in one of the two months" and r["flow_paise"] is None
+    r = change_row(K, cur(10, 500), no_q_before, True, D(0), None, None)
+    assert r["status"] == "NA" and r["flow_paise"] is None

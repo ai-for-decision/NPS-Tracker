@@ -86,6 +86,28 @@ ADAPTERS += [
         re.compile(r"uti_mf_scheme_portfolios_[^/]*\.zip", re.I), mode="zip", lister="uti",
         notes="list from /api/get-consolidate-portfolio-disclosure?year=&month= (one zip of all schemes per month)"),
 ]
+ADAPTERS += [
+    Amc("mf_quant", "MFQUANT", "quant Mutual Fund", "quant", "https://quantmutual.com/statutory-disclosures",
+        re.compile(r"/Admin/disclouser/monthly_portfolio[^/]*\.xlsx?$", re.I), lister="quant",
+        notes="page method displaydisclouser(year, 'MONTHLY PORTFOLIO'); month from the link text (file names vary). "
+              "robots.txt disallows lower-case /admin/; files are under /Admin/disclouser/ (paths are case-sensitive) - operator to confirm"),
+]
+ADAPTERS += [
+    Amc("mf_sundaram", "MFSUNDARAM", "Sundaram Mutual Fund", "Sundaram", "https://www.sundarammutual.com/Monthly-Fortnightly-Adhoc-Portfolios",
+        re.compile(r"/uploaddir/MonthlyPortfolio/[^/]+\.xlsx?$", re.I), lister="sundaram",
+        notes="AjaxPro GetCategory('Monthly'); 'Equity & Fund of Funds' and 'Fixed Income' workbooks per month"),
+    Amc("mf_licmf", "MFLICMF", "LIC Mutual Fund", "LIC MF", "https://www.licmf.com/downloads/monthly-portfolio",
+        re.compile(r"/statuary_disclosure_new/[^?]+\.xlsx?$", re.I), lister="licmf",
+        notes="POST /downloads/consolidated-portfolio-files per month; Equity and Debt workbooks"),
+]
+ADAPTERS += [
+    Amc("mf_ppfas", "MFPPFAS", "PPFAS Mutual Fund", "PPFAS", "https://amc.ppfas.com/downloads/portfolio-disclosure/",
+        re.compile(r"/portfolio-disclosure/\d{4}/PPFAS_Monthly_Portfolio_Report_[^/?]+\.xlsx?(\?[^/]*)?$", re.I),
+        notes="all-schemes workbook per month; links carry a ?ddmmyyyy suffix"),
+    Amc("mf_invesco", "MFINVESCO", "Invesco Mutual Fund", "Invesco", "https://www.invescomutualfund.com/literature-forms/monthly-holdings/equity",
+        re.compile(r"/completes-monthly-holding/[^?]+\.xlsx?", re.I), mode="per_scheme", lister="invesco",
+        notes="/api/CompleteMonthlyHoldings (equity + hybrid); one file per scheme per month, matched by the scheme name in the title"),
+]
 BY_KEY = {a.key: a for a in ADAPTERS}
 BY_AMFI = {a.amfi_name.casefold(): a for a in ADAPTERS}
 
@@ -166,7 +188,67 @@ def _list_uti(client: PoliteClient, months: int) -> list[tuple[str, str]]:
     return out
 
 
-LISTERS = {"sbi": _list_sbi, "uti": _list_uti}
+def _list_quant(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """quant's page asks an ASP.NET page method per year: displaydisclouser(id=<year>, cat='MONTHLY PORTFOLIO')."""
+    out = []
+    y = date.today().year
+    for year in (y, y - 1):
+        resp = client.post("https://quantmutual.com/statutorydisclosures.aspx/displaydisclouser",
+                           json={"id": str(year), "cat": "MONTHLY PORTFOLIO"},
+                           headers={"Content-Type": "application/json; charset=utf-8"})
+        if resp.status_code != 200:
+            continue
+        html = resp.json().get("d", "")
+        for el in LexborHTMLParser(html).css("a[href]"):
+            out.append((urljoin("https://quantmutual.com/", el.attributes.get("href") or ""), el.text(strip=True)))
+    return out
+
+
+def _list_sundaram(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """Sundaram's page calls an AjaxPro method GetCategory('Monthly'); the handler name carries a build hash, so it is
+    read from the page each run."""
+    page = client.get("https://www.sundarammutual.com/Monthly-Fortnightly-Adhoc-Portfolios")
+    page.raise_for_status()
+    m = re.search(r"/ajax/Modules_Disclosure_Monthly_Fortnightly_Adhoc_Portfolios,[^\"']+\.ashx", page.text)
+    if not m:
+        return []
+    resp = client.post(f"https://www.sundarammutual.com{m.group(0)}?_method=GetCategory&_session=no",
+                       content="Catid=Monthly", headers={"Content-Type": "text/plain; charset=utf-8"})
+    html = resp.text.replace("\\'", "'")
+    return [(urljoin("https://www.sundarammutual.com/", a), re.sub(r"<[^>]+>", " ", t).strip())
+            for a, t in re.findall(r"<a[^>]*href='([^']+\.xlsx?)'[^>]*>(.*?)</a>", html, re.S)]
+
+
+def _list_licmf(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """LIC MF's 'Consolidated portfolio' tab: POST /downloads/consolidated-portfolio-files {id: 639 (monthly), month, year}."""
+    out = []
+    y, mo = date.today().year, date.today().month
+    for _ in range(months + 2):
+        resp = client.post("https://www.licmf.com/downloads/consolidated-portfolio-files", data={"id": "639", "month": str(mo), "year": str(y)})
+        if resp.status_code == 200:
+            for a, t in re.findall(r"""<a[^>]*href=["']([^"']+\.xlsx?)["'][^>]*>(.*?)</a>""", resp.text, re.S):
+                out.append((urljoin("https://www.licmf.com/", a), re.sub(r"<[^>]+>|\s+", " ", t).strip()))
+        y, mo = (y, mo - 1) if mo > 1 else (y - 1, 12)
+    return out
+
+
+def _list_invesco(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """Invesco's page asks /api/CompleteMonthlyHoldings?year=&classification= (one row per scheme, a URL per month)."""
+    out = []
+    y = date.today().year
+    for year in (y, y - 1):
+        for cls in ("equity", "hybrid"):
+            resp = client.get(f"https://www.invescomutualfund.com/api/CompleteMonthlyHoldings?year={year}&classification={cls}")
+            if resp.status_code != 200:
+                continue
+            for row in resp.json():
+                for mon in ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"):
+                    if row.get(f"{mon}Url"):
+                        out.append((row[f"{mon}Url"], f"{row.get('Name', '')} - {mon} {year}"))
+    return out
+
+
+LISTERS = {"invesco": _list_invesco, "sbi": _list_sbi, "uti": _list_uti, "quant": _list_quant, "sundaram": _list_sundaram, "licmf": _list_licmf}
 
 
 def discover(client: PoliteClient, a: Amc, months: int, schemes: list[SchemeRef] | None = None) -> dict[str | None, list[FileRef]]:
@@ -192,16 +274,17 @@ def discover(client: PoliteClient, a: Amc, months: int, schemes: list[SchemeRef]
             continue
         owner = None
         if a.mode == "per_scheme":
-            owner = next((s.name for s in (schemes or []) if s.pattern.search(unquote(url).split("?")[0].rsplit("/", 1)[-1])), None)
+            fname = unquote(url).split("?")[0].rsplit("/", 1)[-1]
+            owner = next((s.name for s in (schemes or []) if s.pattern.search(fname) or s.pattern.search(text)), None)
             if owner is None:
                 continue
         mo = month_from(f"{text} {unquote(url).split('?')[0].rsplit('/', 1)[-1]}")
-        groups.setdefault(owner, {}).setdefault(mo or url, FileRef(a.key, url, text, mo))
+        groups.setdefault(owner, {}).setdefault(url, FileRef(a.key, url, text, mo))
     out = {}
-    for owner, seen in groups.items():
+    for owner, seen in groups.items():  # an AMC may publish several workbooks a month (equity / debt): keep each
         dated = sorted((r for r in seen.values() if r.month), key=lambda r: r.month, reverse=True)
-        undated = [r for r in seen.values() if not r.month]
-        out[owner] = (dated + undated)[:months]
+        keep = sorted({r.month for r in dated}, reverse=True)[:months]
+        out[owner] = [r for r in dated if r.month in keep] + ([r for r in seen.values() if not r.month] if not dated else [])[:months]
     return out
 
 

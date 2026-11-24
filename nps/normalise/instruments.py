@@ -18,6 +18,7 @@ own 'derivative' instrument per contract name - a separate leg, never merged int
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 import sqlalchemy as sa
 
@@ -75,7 +76,9 @@ def is_commodity(p: Position) -> bool:
 def is_derivative(p: Position) -> bool:
     """A futures / options line: no ISIN, and either in a derivatives section or named like a contract."""
     if p.kind == "isin":
-        return False
+        # quant lists stock futures under '(a) Index / Stock Futures' with the underlying's ISIN: still a derivative leg
+        return bool(p.section and re.search(r"\bfutures?\b|\boptions?\b|derivative", p.section, re.I)
+                    and not re.search(r"equity|listed", p.section, re.I))
     tag = f"{p.industry or ''} {p.rating or ''}"
     return bool((p.section and DERIVATIVE_SECTION.search(p.section)) or DERIVATIVE_NAME.search(p.raw_name or "")
                 or DERIVATIVE_TAG.search(tag))
@@ -87,14 +90,28 @@ def map_positions(conn, t, pf: str, positions: list[Position]) -> dict[int, tupl
     out: dict[int, int | None] = {}
     for p in positions:
         raw_isin = p.raw_isin if p.kind == "isin" else ""
-        alias = conn.execute(sa.select(t.instrument_alias).where(
+        deriv_with_isin = p.kind == "isin" and is_derivative(p)  # same name + ISIN as the stock: never share its alias
+        alias = None if deriv_with_isin else conn.execute(sa.select(t.instrument_alias).where(
             t.instrument_alias.c.source == pf, t.instrument_alias.c.raw_name == p.raw_name[:300],
             t.instrument_alias.c.raw_isin == raw_isin)).first()
         if alias is not None:
             out[p.row] = (alias.instrument_id, alias.confidence != "unmapped")
             continue
         inst_id, confidence = None, "unmapped"
-        if p.kind == "isin":
+        if p.kind == "isin" and not asset_type_for_isin(p.raw_isin, p.raw_name) and re.search(r"\bTREPS\b|\bCBLO\b|tri[- ]?party", p.raw_name, re.I):
+            p = replace(p, kind="treps")  # e.g. quant's 'INCBLO011026' passes the check digit but is a TREPS deal code
+        if p.kind == "other" and re.search(r"\bTREPS?\b|tri[- ]?party|reverse repo", p.section or "", re.I) \
+                and re.fullmatch(r"(TRP|TREPS?|CBLO)[\s_-]*\d{4,8}", p.raw_name.strip(), re.I):
+            p = replace(p, kind="treps")  # PPFAS names its TREPS deal by code ('TRP_021126') under 'Reverse Repo / TREPS'
+        if is_derivative(p) and p.kind == "isin":
+            side = "short" if p.market_value < 0 else "long"
+            name = f"{re.sub(r'\s+', ' ', p.raw_name).strip()[:170]} futures/options ({side})"
+            row = conn.execute(sa.select(t.instrument.c.instrument_id).where(
+                t.instrument.c.isin.is_(None), t.instrument.c.asset_type == "derivative", t.instrument.c.name == name)).first()
+            inst_id = row.instrument_id if row else conn.execute(
+                t.instrument.insert().values(asset_type="derivative", name=name, industry=p.industry or None)).inserted_primary_key[0]
+            confidence = "rule"
+        elif p.kind == "isin":
             row = conn.execute(sa.select(t.instrument.c.instrument_id).where(t.instrument.c.isin == p.raw_isin)).first()
             if row:
                 inst_id, confidence = row.instrument_id, "isin"
@@ -133,8 +150,9 @@ def map_positions(conn, t, pf: str, positions: list[Position]) -> dict[int, tupl
             existing = conn.execute(sa.select(t.instrument.c.instrument_id).where(t.instrument.c.isin == isin)).first() if isin else None
             inst_id = existing.instrument_id if existing else conn.execute(t.instrument.insert().values(
                 asset_type="unclassified", name=p.raw_name[:200], isin=isin, industry=p.industry or None)).inserted_primary_key[0]
-        conn.execute(t.instrument_alias.insert().values(
-            source=pf, raw_name=p.raw_name[:300], raw_isin=raw_isin, instrument_id=inst_id, confidence=confidence))
+        if not deriv_with_isin:
+            conn.execute(t.instrument_alias.insert().values(
+                source=pf, raw_name=p.raw_name[:300], raw_isin=raw_isin, instrument_id=inst_id, confidence=confidence))
         out[p.row] = (inst_id, confidence != "unmapped")
     return out
 
@@ -153,8 +171,7 @@ def reclassify(db) -> dict:
                 c.execute(t.instrument_alias.update().where(t.instrument_alias.c.instrument_id == x.instrument_id,
                                                             t.instrument_alias.c.confidence == "unmapped").values(confidence="isin"))
                 changed[at] = changed.get(at, 0) + 1
-        n = c.execute(t.instrument_alias.delete().where(t.instrument_alias.c.confidence == "unmapped",
-                                                        t.instrument_alias.c.raw_isin == "")).rowcount
+        n = c.execute(t.instrument_alias.delete().where(t.instrument_alias.c.confidence == "unmapped")).rowcount
         # label rules for derivatives / commodities are cheap to re-run and may have been refined: never trust the cache
         ids = sa.select(t.instrument.c.instrument_id).where(t.instrument.c.asset_type.in_(["derivative", "commodity"]))
         n += c.execute(t.instrument_alias.delete().where(t.instrument_alias.c.confidence == "rule",

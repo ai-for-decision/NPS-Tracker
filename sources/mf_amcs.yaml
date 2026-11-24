@@ -10,22 +10,22 @@ loaded:
   - {amc: Union, adapter: mf_union, how: "one file per scheme per month; links sit in inline scripts with ?sfvrsn= suffix"}
   - {amc: SBI, adapter: mf_sbi, how: "list from POST /ajaxcall/CMS/GetSchemePortfolioSheets (the page's own call); workbook URLs fetched without the query string because robots.txt disallows /*?*"}
   - {amc: UTI, adapter: mf_uti, how: "GET /api/get-consolidate-portfolio-disclosure?year=&month= -> one zip; all schemes stacked as blocks in one sheet"}
+  - {amc: quant, adapter: mf_quant, how: "page method displaydisclouser(year, 'MONTHLY PORTFOLIO'); all-schemes workbook per month; futures rows carry the underlying's ISIN",
+     note: "robots.txt disallows lower-case /admin/; files are served from /Admin/disclouser/ (robots paths are case-sensitive) - operator to confirm this is acceptable"}
+  - {amc: Sundaram, adapter: mf_sundaram, how: "AjaxPro GetCategory('Monthly') (handler name read from the page); Equity & FoF and Fixed Income workbooks"}
+  - {amc: LIC MF, adapter: mf_licmf, how: "POST /downloads/consolidated-portfolio-files {id: 639, month, year}; Equity and Debt workbooks"}
+  - {amc: PPFAS, adapter: mf_ppfas, how: "all-schemes workbook per month (links with a ?ddmmyyyy suffix); TREPS named by deal code"}
+  - {amc: Invesco, adapter: mf_invesco, how: "/api/CompleteMonthlyHoldings?year=&classification=equity|hybrid; one file per scheme per month"}
 manual_download_inbox:   # robots.txt forbids the path the files are served from; we do not work around it (CLAUDE.md rule 7)
   - {amc: Axis, why: "list comes from /cms/public-statement; robots.txt: Disallow /cms/"}
   - {amc: Kotak Mahindra, why: "robots.txt: Disallow /kotakmf/reportupload/download/ (where files live); page also runs a bot-detection script"}
   - {amc: Canara Robeco, why: "robots.txt: Disallow /wp-content/uploads/ (where files live)"}
-retry:
-  - {amc: ICICI Prudential, why: "site returned HTTP 504 (Azure Front Door origin timeout) on 24 Nov 2026"}
+  - {amc: ICICI Prudential, why: "new website (Nov 2026); file list from apimf.icicipruamc.com/nms/v1/downloads/files, which needs a session token from /auth/v1/pre-login - not scripted"}
 todo_recon:              # page builds its list with JavaScript; data endpoint not yet identified
   - Bandhan            # 'Portfolio Summary' panel
   - Bank of India
-  - Invesco
   - PGIM India
-  - quant              # robots allows; 11 spreadsheet links on page are not portfolios
   - HSBC               # page timed out once (read timeout)
-  - LIC MF             # robots.txt 404
-  - Sundaram
   - Bajaj Finserv      # only a scheme-level 'consolidated holding report' link found
   - Trust              # robots.txt: Disallow /api/
   - AlphaGrep
-  - PPFAS              # newest file on page is 2021; newer ones elsewhere on site

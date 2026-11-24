@@ -90,8 +90,8 @@ HEADER_KEYS = {
     "name": re.compile(r"^(particulars|name of (the )?instrument|security name|name of (the )?security)", re.I),
     "industry": re.compile(r"^industry", re.I),
     "quantity": re.compile(r"^quantity", re.I),
-    "value": re.compile(r"market[\s-]*(/\s*fair\s*)?value", re.I),
-    "weight": re.compile(r"%\s*(of\s*portfolio|to\s*(nav|net\s*assets|aum))", re.I),
+    "value": re.compile(r"(market|mkt\.?)[\s-]*(/\s*fair\s*)?value", re.I),
+    "weight": re.compile(r"%\s*(of\s*portfolio|(to|of)\s*(nav|net\s*assets?|aum))", re.I),
     "rating": re.compile(r"^rating", re.I),
 }
 NON_ISIN_KINDS = [
@@ -120,10 +120,12 @@ def parse_date(v) -> date | None:
         return v.date()
     if isinstance(v, date):
         return v
-    s = re.sub(r"\b([A-Za-z])([A-Za-z]{2,8})\b", lambda m: m.group(1).upper() + m.group(2).lower(), str(v).strip())  # 'MAY 31, 2026'
+    s = re.sub(r"([A-Za-z])(\d{4})\b", r"\1 \2", str(v).strip())  # 'July2026' -> 'July 2026' (Sundaram)
+    s = re.sub(r"\b([A-Za-z])([A-Za-z]{2,8})\b", lambda m: m.group(1).upper() + m.group(2).lower(), s)  # 'MAY 31, 2026'
     for pat, fmt in [(r"\d{4}-\d{2}-\d{2}", "%Y-%m-%d"), (r"\d{2}-\d{2}-\d{4}", "%d-%m-%Y"),
                      (r"\d{2}/\d{2}/\d{4}", "%d/%m/%Y"), (r"[A-Z][a-z]{2} \d{1,2},\s?\d{4}", "%b %d,%Y"),
-                     (r"[A-Z][a-z]{3,8} \d{1,2},\s?\d{4}", "%B %d,%Y"), (r"\d{2}-[A-Za-z]{3}-\d{4}", "%d-%b-%Y")]:
+                     (r"[A-Z][a-z]{3,8} \d{1,2},\s?\d{4}", "%B %d,%Y"), (r"\d{2}-[A-Za-z]{3}-\d{4}", "%d-%b-%Y"),
+                     (r"\d{1,2} [A-Z][a-z]{3,8} \d{4}", "%d %B %Y"), (r"\d{1,2} [A-Z][a-z]{2} \d{4}", "%d %b %Y")]:
         m = re.search(pat, s)
         if m:
             try:

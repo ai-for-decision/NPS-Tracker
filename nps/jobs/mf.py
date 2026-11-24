@@ -160,27 +160,38 @@ def run(db: DB, client: PoliteClient, months: int = 6, only: set[str] | None = N
             if not refs_r:
                 out["errors"].append(f"{a.short} {r.family}: no file link found")
                 continue
+            by_month: dict = {}
             for f in refs_r:
-                if f.url not in fetched:
-                    resp = client.get(f.url)
-                    if resp.status_code != 200:
-                        out["errors"].append(f"{a.short}: HTTP {resp.status_code} for {f.url}")
-                        fetched[f.url] = None
+                by_month.setdefault(f.month or f.url, []).append(f)
+            for key_m, files in by_month.items():
+                misses = []
+                for f in files:  # equity / debt / FoF workbooks of the same month: the fund is in one of them
+                    if f.url not in fetched:
+                        resp = client.get(f.url)
+                        if resp.status_code != 200:
+                            out["errors"].append(f"{a.short}: HTTP {resp.status_code} for {f.url}")
+                            fetched[f.url] = None
+                            continue
+                        fetched[f.url] = raw_store.store(db, a.key, resp)
+                    stored = fetched[f.url]
+                    if stored is None:
                         continue
-                    fetched[f.url] = raw_store.store(db, a.key, resp)
-                stored = fetched[f.url]
-                if stored is None:
-                    continue
-                try:
-                    ps = mf_portfolio.parse(stored.content, r.pattern)
-                except LayoutUnknown as e:
+                    try:
+                        ps = mf_portfolio.parse(stored.content, r.pattern)
+                    except LayoutUnknown as e:
+                        misses.append((f, stored, e))
+                        continue
+                    load_parsed(db, a.key, a.key, stored, r.scheme_key, r.family, ps, mf_portfolio.PARSER_VERSION, summary)
+                    break
+                else:
+                    if not misses:
+                        continue
+                    f, stored, e = next(((f, s_, e) for f, s_, e in misses if not str(e).startswith("0 workbooks")), misses[0])
                     if str(e).startswith("0 workbooks/sheets match") and f.month and launched_after(db, r, f.month):
                         out.setdefault("not_launched", []).append(f"{a.short} {r.family} {f.month:%Y-%m}: fund's first NAV is later")
                         continue
                     raw_store.quarantine(db, a.key, stored.raw_file_id, f"layout ({r.family}): {e}"[:500])
                     summary.quarantined.append(f"{a.short} {r.family} {f.month or f.title}: layout: {e}"[:300])
-                    continue
-                load_parsed(db, a.key, a.key, stored, r.scheme_key, r.family, ps, mf_portfolio.PARSER_VERSION, summary)
     out.update(mf_loaded=summary.loaded, quarantined=summary.quarantined, mf_skipped=len(summary.skipped))
     return out
 

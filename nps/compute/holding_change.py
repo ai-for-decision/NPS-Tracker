@@ -88,6 +88,10 @@ def change_row(key, cur: Month, prev: Month | None, held_before: bool, r_p: Deci
     if not qty_line:
         out["status"] = "NA"
         return out
+    if (c is not None and c.q is None) or (p is not None and p.q is None):
+        # a share count in one month but not the other (e.g. a line disclosed without quantity): no change can be measured
+        out.update(status="NA", notes="quantity not disclosed in one of the two months")
+        return out
     q = c.q if c else Decimal(0)
     qp = q_prev_adj if q_prev_adj is not None else (p.q if p else Decimal(0))
     out["q_prev_e3"] = _int(qp, 1000)

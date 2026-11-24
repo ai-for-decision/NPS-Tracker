@@ -107,7 +107,7 @@ class PoliteClient:
         return self._raw_get(url, headers=headers or None)
 
     def post(self, url: str, data: dict | None = None, headers: dict[str, str] | None = None,
-             json: dict | None = None) -> httpx.Response:
+             json: dict | None = None, content: str | bytes | None = None) -> httpx.Response:
         """Polite form POST (same per-host spacing, robots check and retries as GET). For list endpoints only."""
         if self.check_robots and not self.robots_allows(url):
             raise RobotsDisallowed(url)
@@ -116,7 +116,7 @@ class PoliteClient:
         while True:
             self._wait_for_host(host)
             try:
-                resp = self._client.post(url, data=data, json=json, headers=headers)
+                resp = self._client.post(url, data=data, json=json, content=content, headers=headers)
                 if resp.status_code not in RETRY_STATUSES or attempt >= self.max_retries:
                     return resp
             except httpx.TransportError:
