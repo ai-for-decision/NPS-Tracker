@@ -16,16 +16,16 @@ loaded:
   - {amc: LIC MF, adapter: mf_licmf, how: "POST /downloads/consolidated-portfolio-files {id: 639, month, year}; Equity and Debt workbooks"}
   - {amc: PPFAS, adapter: mf_ppfas, how: "all-schemes workbook per month (links with a ?ddmmyyyy suffix); TREPS named by deal code"}
   - {amc: Invesco, adapter: mf_invesco, how: "/api/CompleteMonthlyHoldings?year=&classification=equity|hybrid; one file per scheme per month"}
-manual_download_inbox:   # robots.txt forbids the path the files are served from; we do not work around it (CLAUDE.md rule 7)
+  - {amc: Bank of India, adapter: mf_boi, how: "AjaxService.asmx/GetDocuments folderName 'MONTHLY PORTFOLIO' (the page's own call); all-schemes workbook"}
+  - {amc: PGIM India, adapter: mf_pgim, how: "POST /api/v1/brochure/published/disclosure {sectionId}; one file per scheme per month"}
+  - {amc: HSBC, adapter: mf_hsbc, how: "plain links in the information-library page; one file per scheme per month; total row 'Total Net Assets as on ...'"}
+  - {amc: AlphaGrep, adapter: mf_alphagrep, how: "CMS collection /api/portfolios (accordion 'Monthly'); one file per scheme per month"}
+manual_download_inbox:   # we do not work around robots.txt, tokens or encryption (CLAUDE.md rule 7); funds are set up so files
+                         # saved into ~/NPS Inbox are recognised and loaded
   - {amc: Axis, why: "list comes from /cms/public-statement; robots.txt: Disallow /cms/"}
   - {amc: Kotak Mahindra, why: "robots.txt: Disallow /kotakmf/reportupload/download/ (where files live); page also runs a bot-detection script"}
   - {amc: Canara Robeco, why: "robots.txt: Disallow /wp-content/uploads/ (where files live)"}
-  - {amc: ICICI Prudential, why: "new website (Nov 2026); file list from apimf.icicipruamc.com/nms/v1/downloads/files, which needs a session token from /auth/v1/pre-login - not scripted"}
-todo_recon:              # page builds its list with JavaScript; data endpoint not yet identified
-  - Bandhan            # 'Portfolio Summary' panel
-  - Bank of India
-  - PGIM India
-  - HSBC               # page timed out once (read timeout)
-  - Bajaj Finserv      # only a scheme-level 'consolidated holding report' link found
-  - Trust              # robots.txt: Disallow /api/
-  - AlphaGrep
+  - {amc: ICICI Prudential, why: "new website (Nov 2026); file list from apimf.icicipruamc.com, which needs a session token from /auth/v1/pre-login"}
+  - {amc: Bandhan, why: "file list from pnservices.bandhanmutual.com '.../encdec/...cms-call': needs an API key and encrypted requests"}
+  - {amc: Bajaj Finserv, why: "file list from /wp-admin/admin-ajax.php; robots.txt: Disallow /wp-admin/"}
+  - {amc: Trust, why: "file list from /api/api/Trust/GetData; robots.txt: Disallow /api/"}

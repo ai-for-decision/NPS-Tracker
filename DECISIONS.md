@@ -141,3 +141,8 @@
 - **Months before a fund's first NAV** are reported as "not launched", not quarantined (Quantum Flexi Cap: first NAV 10 Sep 2026).
 - **NAV history** from mfapi.in once per fund (checked against AMFI), then AMFI's own daily NAV - no daily re-download of full histories.
 - **Rebuild:** MF holdings were re-derived from the raw store after the rules changed (`nps/jobs/mf_rebuild.py`; DB backed up first as `data/nps.db.bak-pre-mf-scale`). NPS data untouched.
+
+## 2026-11-24: Remaining AMCs - automate or inbox
+- **Automated:** Bank of India (the page's ASMX call), PGIM (its disclosure API), HSBC (plain links), AlphaGrep (its CMS API). All are the sites' own public list calls, made with our identified client.
+- **Inbox only (7):** Axis, Kotak, Canara Robeco, Bajaj Finserv, Trust (robots.txt forbids the list or file path); ICICI Prudential (session token) and Bandhan (API key + encrypted requests). Working around robots.txt, tokens or encryption is out of bounds (rule 7). These AMCs are registered as `mode="inbox"`: their funds, NAVs and peer groups are set up from AMFI, and a file saved into `~/NPS Inbox` is matched to the fund by its sheet title and loaded through the same gates.
+- **More layout rules** (all general, tested on real files): 'Name of  Instrument' (double space), 'Percentage to Net Assets', 'Total Net Assets as on ...' as the grand total (HSBC), 'Gross Total (A)+(B)' is a total, REPO / Reverse Repo are TREPS-like, 'Margin amount' and short bank deposits are cash.

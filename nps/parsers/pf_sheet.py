@@ -87,21 +87,21 @@ class ParsedSheet:
 
 HEADER_KEYS = {
     "isin": re.compile(r"^isin", re.I),
-    "name": re.compile(r"^(particulars|name of (the )?instrument|security name|name of (the )?security)", re.I),
+    "name": re.compile(r"^(particulars|name\s+of\s+(the\s+)?instrument|security\s+name|name\s+of\s+(the\s+)?security)", re.I),
     "industry": re.compile(r"^industry", re.I),
     "quantity": re.compile(r"^quantity", re.I),
     "value": re.compile(r"(market|mkt\.?)[\s-]*(/\s*fair\s*)?value", re.I),
-    "weight": re.compile(r"%\s*(of\s*portfolio|(to|of)\s*(nav|net\s*assets?|aum))", re.I),
+    "weight": re.compile(r"(%|percentage)\s*(of\s*portfolio|(to|of)\s*(nav|net\s*assets?|aum))", re.I),
     "rating": re.compile(r"^rating", re.I),
 }
 NON_ISIN_KINDS = [
-    ("treps", re.compile(r"\bTREPS\b|tri[- ]?party repo|clearing corporation of india", re.I)),
+    ("treps", re.compile(r"\bTREPS\b|tri[- ]?party repo|clearing corporation of india|\b(reverse\s+)?repo\b", re.I)),
     ("nca", re.compile(r"net current assets?|net receivables?", re.I)),
-    ("cash", re.compile(r"^cash\b|cash\s*/\s*cash equivalent|cash margin", re.I)),
+    ("cash", re.compile(r"^cash\b|cash\s*/\s*cash equivalent|cash margin|margin amount|\b(fixed|term) deposit|\(duration \d+ days\)", re.I)),
     ("mf_aggregate", re.compile(r"money market mutual funds?", re.I)),
 ]
-TOTAL_RE = re.compile(r"\b(sub\s*-?\s*total|grand\s+total)\b|^\s*total\b", re.I)
-GRAND_RE = re.compile(r"\bgrand\s+total\b", re.I)
+TOTAL_RE = re.compile(r"\b(sub\s*-?\s*total|grand\s+total|gross\s+total)\b|^\s*total\b", re.I)
+GRAND_RE = re.compile(r"\bgrand\s+total\b|^\s*total\s+net\s+assets\b", re.I)  # HSBC: "Total Net Assets as on ..."
 
 
 def to_dec(v, places: str | None = None) -> Decimal | None:

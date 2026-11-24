@@ -52,7 +52,7 @@ INDUSTRY_SECTOR = {k.casefold(): v for v, ks in {
     "Nifty Chemicals": ["Chemicals & Petrochemicals", "Fertilizers & Agrochemicals"],
     "Capital Goods": ["Electrical Equipment", "Industrial Products", "Industrial Manufacturing", "Aerospace & Defense",
                       "Electrodes & Refractories", "Engineering Services"],
-    "Construction & Materials": ["Construction", "Cement & Cement Products"],
+    "Construction & Materials": ["Construction", "Cement & Cement Products", "Other Construction Materials"],
     "Telecom": ["Telecom - Services", "Telecom - Equipment & Accessories"],
     "Consumer Services & Retail": ["Retailing", "Leisure Services", "Other Consumer Services"],
     "Textiles": ["Textiles & Apparels"],

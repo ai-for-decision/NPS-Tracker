@@ -146,6 +146,9 @@ def run(db: DB, client: PoliteClient, months: int = 6, only: set[str] | None = N
         by_amc[r.amc.key].append(r)
     for key, rs in by_amc.items():
         a = mf.BY_KEY[key]
+        if a.mode == "inbox":  # no automated fetch: files arrive through the NPS Inbox
+            out.setdefault("inbox_only", []).append(f"{a.short}: {len(rs)} fund(s) - save their monthly files into the inbox ({a.notes})")
+            continue
         try:
             found = mf.discover(client, a, months, rs)
         except Exception as e:

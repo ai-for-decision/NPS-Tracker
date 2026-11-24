@@ -108,6 +108,40 @@ ADAPTERS += [
         re.compile(r"/completes-monthly-holding/[^?]+\.xlsx?", re.I), mode="per_scheme", lister="invesco",
         notes="/api/CompleteMonthlyHoldings (equity + hybrid); one file per scheme per month, matched by the scheme name in the title"),
 ]
+ADAPTERS += [
+    Amc("mf_boi", "MFBOI", "Bank of India Mutual Fund", "Bank of India", "https://www.boimf.in/investor-corner#t2",
+        re.compile(r"/monthly-portfolio/monthly-portfolio---[^/?]+\.xlsx?", re.I), lister="boi",
+        notes="AjaxService.asmx/GetDocuments folderName 'MONTHLY PORTFOLIO'; one all-schemes workbook per month"),
+    Amc("mf_pgim", "MFPGIM", "PGIM India Mutual Fund", "PGIM India", "https://www.pgimindia.com/mutual-funds/disclosures/Portfolios/Monthly-Portfolio",
+        re.compile(r"/brochure/about-us/image/[^/]+\.xls[xb]?$", re.I), mode="per_scheme", lister="pgim",
+        notes="POST /api/v1/brochure/published/disclosure {sectionId}; one file per scheme per month"),
+    Amc("mf_hsbc", "MFHSBC", "HSBC Mutual Fund", "HSBC",
+        "https://www.assetmanagement.hsbc.co.in/en/mutual-funds/investor-resources/information-library",
+        re.compile(r"/portfolios/document-\d{8}/hsbc-[a-z0-9-]+$", re.I), mode="per_scheme",
+        notes="plain links in a 4.5 MB page, one per scheme per month, no file extension"),
+    Amc("mf_alphagrep", "MFALPHAGRE", "AlphaGrep Mutual Fund", "AlphaGrep", "https://www.alphagrepmf.ai/disclosures",
+        re.compile(r"/uploads/[^/]+\.xlsx?$", re.I), lister="alphagrep", notes="CMS collection /api/portfolios"),
+]
+# AMCs whose files cannot be fetched automatically (robots.txt / tokens / encryption): their funds are set up so a file
+# saved into the NPS Inbox is recognised and loaded; nothing is fetched for them.
+INBOX_ONLY = [
+    Amc("mf_axis", "MFAXIS", "Axis Mutual Fund", "Axis", "https://www.axismf.com/statutory-disclosures", re.compile(r"$^"), mode="inbox",
+        notes="robots.txt: Disallow /cms/ (the list call)"),
+    Amc("mf_kotak", "MFKOTAK", "Kotak Mahindra Mutual Fund", "Kotak", "https://www.kotakmf.com/Information/forms-and-downloads",
+        re.compile(r"$^"), mode="inbox", notes="robots.txt: Disallow /kotakmf/reportupload/download/"),
+    Amc("mf_canara", "MFCANARA", "Canara Robeco Mutual Fund", "Canara Robeco",
+        "https://www.canararobeco.com/documents/statutory-disclosures/scheme-dashboard/scheme-monthly-portfolio/",
+        re.compile(r"$^"), mode="inbox", notes="robots.txt: Disallow /wp-content/uploads/"),
+    Amc("mf_icici", "MFICICI", "ICICI Prudential Mutual Fund", "ICICI Prudential", "https://www.icicipruamc.com/media-center/downloads",
+        re.compile(r"$^"), mode="inbox", notes="file list API needs a session token"),
+    Amc("mf_bandhan", "MFBANDHAN", "Bandhan Mutual Fund", "Bandhan", "https://bandhanmutual.com/statutory-disclosures/scheme-portfolios/monthly-half-yearly",
+        re.compile(r"$^"), mode="inbox", notes="file list API needs an API key and encrypted requests"),
+    Amc("mf_bajaj", "MFBAJAJ", "Bajaj Finserv Mutual Fund", "Bajaj Finserv", "https://www.bajajamc.com/downloads?statutory-disclosure=",
+        re.compile(r"$^"), mode="inbox", notes="robots.txt: Disallow /wp-admin/ (admin-ajax list call)"),
+    Amc("mf_trust", "MFTRUST", "Trust Mutual Fund", "Trust", "https://www.trustmf.com/disclosures?activeTab=portfolio-disclosures",
+        re.compile(r"$^"), mode="inbox", notes="robots.txt: Disallow /api/"),
+]
+ADAPTERS += INBOX_ONLY
 BY_KEY = {a.key: a for a in ADAPTERS}
 BY_AMFI = {a.amfi_name.casefold(): a for a in ADAPTERS}
 
@@ -248,7 +282,46 @@ def _list_invesco(client: PoliteClient, months: int) -> list[tuple[str, str]]:
     return out
 
 
-LISTERS = {"invesco": _list_invesco, "sbi": _list_sbi, "uti": _list_uti, "quant": _list_quant, "sundaram": _list_sundaram, "licmf": _list_licmf}
+def _list_boi(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """Bank of India: the page asks AjaxService.asmx/GetDocuments for folder 'MONTHLY PORTFOLIO'."""
+    resp = client.post("https://www.boimf.in/AjaxService.asmx/GetDocuments",
+                       json={"pagno": 0, "category": None, "fromDate": None, "toDate": None, "LibraryName": "InvestorCorner",
+                             "folderName": "MONTHLY PORTFOLIO", "CategoryValue": "no"},
+                       headers={"Content-Type": "application/json;charset=utf-8", "X-Requested-With": "XMLHttpRequest"})
+    resp.raise_for_status()
+    import json as _json
+    docs = _json.loads(resp.json().get("d", "{}")).get("Documents", [])
+    return [(d["FolderUrl"], d.get("DocName", "")) for d in docs if d.get("FolderUrl")]
+
+
+def _list_pgim(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """PGIM: POST /api/v1/brochure/published/disclosure {sectionId} -> tabs Equity / Debt / Fund of Funds."""
+    resp = client.post("https://www.pgimindia.com/api/v1/brochure/published/disclosure", json={"sectionId": "SECTION_747960037"},
+                       headers={"Content-Type": "application/json"})
+    resp.raise_for_status()
+    out = []
+    for tab in resp.json().get("data", []):
+        if tab.get("tabName") in ("Equity", "Debt"):
+            for c in tab.get("content", []):
+                if c.get("pdfPath"):
+                    out.append((c["pdfPath"], f"{c.get('title', '')} {c.get('dateMonthYear', '')}"))
+    return out
+
+
+def _list_alphagrep(client: PoliteClient, months: int) -> list[tuple[str, str]]:
+    """AlphaGrep: the disclosures page reads its CMS collection /api/portfolios."""
+    resp = client.get("https://cmsweb.alphagrepmf.ai/api/portfolios?populate=*&pagination%5BpageSize%5D=100")
+    resp.raise_for_status()
+    out = []
+    for x in resp.json().get("data", []):
+        f = x.get("file") or {}
+        acc = (x.get("accordian_name") or {}).get("Name", "")
+        if f.get("url") and re.search(r"monthly", acc, re.I):  # fortnightly files sit in the same collection
+            out.append((urljoin("https://cmsweb.alphagrepmf.ai/", f["url"]), f"{x.get('title', '')} {f.get('name', '')}"))
+    return out
+
+
+LISTERS = {"boi": _list_boi, "pgim": _list_pgim, "alphagrep": _list_alphagrep, "invesco": _list_invesco, "sbi": _list_sbi, "uti": _list_uti, "quant": _list_quant, "sundaram": _list_sundaram, "licmf": _list_licmf}
 
 
 def discover(client: PoliteClient, a: Amc, months: int, schemes: list[SchemeRef] | None = None) -> dict[str | None, list[FileRef]]:
