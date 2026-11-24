@@ -69,7 +69,8 @@ def load_parsed(db: DB, pf: str, raw_source: str, stored: raw_store.Stored, sche
         c.execute(t.portfolio_file.update().where(t.portfolio_file.c.raw_file_id == stored.raw_file_id,
                                                   t.portfolio_file.c.sheet.is_(None)).values(status="superseded"))
         c.execute(t.quarantine.update().where(t.quarantine.c.raw_file_id == stored.raw_file_id,
-                                              t.quarantine.c.reason.like("layout:%"),
+                                              sa.or_(t.quarantine.c.reason.like("layout:%"),
+                                                     t.quarantine.c.reason.like(f"layout ({family}):%")),  # MF: per fund
                                               t.quarantine.c.resolved_at.is_(None)).values(resolved_at=sa.func.current_timestamp()))
     month = ps.as_of.replace(day=1)
     label = f"{pf} {family} {month:%Y-%m}"
