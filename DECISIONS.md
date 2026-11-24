@@ -25,6 +25,7 @@
 
 ## 2026-11-24: Bot walls and blocks are reported, never bypassed
 - **Choice:** doctor marks 403s and bot-protection redirects (e.g. Radware on Kotak) as failures. No browser-UA spoofing, no challenge solving.
+- 24 Nov 2026 re-check: robots.txt/sitemaps of SBI, UTI, Kotak, HDFC PF, Tata, HDFC MF, Edelweiss expose no portfolio files; Internet Archive has none for the four PFs. Kotak never let a request through (earlier note corrected).
 - **Why:** CLAUDE.md rule 7.
 - **Open:** how to get HDFC, Kotak and NSE data; see the M0 gate report.
 
@@ -106,3 +107,8 @@
 
 ## 2026-11-24: Tata Pension Fund still unavailable
 - Page served with HTTP 502; document API returns 404 ("Cannot GET /api/documents"); responses are encrypted client-side when it works. Re-checked 24 Nov evening.
+
+## 2026-11-24: Inbox folder for sites that block automation (operator decision)
+- **Choice:** for Kotak (and SBI, UTI, HDFC, Tata) the operator saves the monthly file into `~/NPS Inbox`. A macOS LaunchAgent (`nps inbox install`) watches the folder and runs `nps ingest`: the fund is identified from the file's own "Name of the Pension Fund" label, the file is kept in the raw store, parsed, gated (C8), loaded, moved to `processed/` (or `needs-attention/` with a note) and a desktop notification is shown. `nps run daily` also empties the inbox.
+- **Why:** these sites block automated clients; disguising the tool is ruled out (CLAUDE.md rule 7). This relaxes "the operator never downloads anything" for these funds only.
+- **Verified:** Kotak Oct 2026 dropped in → loaded 4 s later by the watcher, 52 lines, Σ value = AUM.

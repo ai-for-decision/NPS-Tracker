@@ -26,3 +26,6 @@ USER_AGENT = (
     f"nps-tracker/{__version__} (personal, non-commercial NPS portfolio research; "
     "polite: <=1 req/2s per host, honours robots.txt)"
 )
+
+# Inbox: portfolio files saved here by hand (for sites that block automated access) are picked up automatically.
+INBOX_DIR = Path(os.environ.get("NPS_INBOX", Path.home() / "NPS Inbox"))

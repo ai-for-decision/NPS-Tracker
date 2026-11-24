@@ -9,8 +9,10 @@ from rich.table import Table
 app = typer.Typer(no_args_is_help=True, add_completion=False, help="NPS Portfolio Tracker")
 run_app = typer.Typer(no_args_is_help=True, help="Fetch data and recompute.")
 schedule_app = typer.Typer(no_args_is_help=True, help="Manage the OS scheduled job.")
+inbox_app = typer.Typer(no_args_is_help=True, help="Folder watcher for files saved by hand (~/NPS Inbox).")
 app.add_typer(run_app, name="run")
 app.add_typer(schedule_app, name="schedule")
+app.add_typer(inbox_app, name="inbox")
 console = Console()
 
 
@@ -150,6 +152,11 @@ def run_daily() -> None:
                     d.update({f"mf_{k}" if not k.startswith("mf") else k: v for k, v in mr.items()})
                 except Exception as e:
                     d["errors"].append(f"mf demo: {type(e).__name__}: {e}")
+            from nps.jobs import inbox as inboxjob
+
+            ib = inboxjob.ingest(db)
+            d["inbox_loaded"] = ib.loaded
+            d["errors"] += ib.attention
         d.update(_compute(db))
         return d
 
@@ -196,6 +203,113 @@ def run_portfolios(months: int = typer.Option(7, help="How many recent months to
         return d
 
     _run_job("portfolios", job)
+
+
+@app.command()
+def ingest(quiet: bool = typer.Option(False, "--quiet", help="No console table (used by the folder watcher).")) -> None:
+    """Load portfolio files saved into the inbox folder, then recompute. Safe to run any time."""
+    from nps import config
+    from nps.jobs import inbox
+
+    result = {}
+
+    def job(db):
+        r = inbox.ingest(db)
+        d = {"inbox": str(config.INBOX_DIR), "loaded": r.loaded, "already_loaded": r.already, "errors": r.attention}
+        if r.loaded:
+            d.update(_compute(db))
+        result.update(d)
+        return d
+
+    try:
+        _run_job("ingest", job) if not quiet else _run_job_quiet("ingest", job)
+    finally:
+        if result.get("loaded") or result.get("errors"):
+            parts = [f"Loaded: {', '.join(result['loaded'])}"] if result.get("loaded") else []
+            if result.get("errors"):
+                parts.append(f"Needs attention: {len(result['errors'])} file(s) - see 'needs-attention' in the inbox")
+            inbox.notify("NPS Tracker", " · ".join(parts))
+
+
+def _run_job_quiet(job_name: str, fn) -> None:
+    import contextlib
+    import io
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            _run_job(job_name, fn)
+        except typer.Exit:
+            pass
+
+
+LAUNCH_LABEL = "in.nps-tracker.inbox"
+
+
+def _plist_path():
+    from pathlib import Path
+
+    return Path.home() / "Library" / "LaunchAgents" / f"{LAUNCH_LABEL}.plist"
+
+
+@inbox_app.command("install")
+def inbox_install() -> None:
+    """Watch the inbox folder: any file saved there is loaded within seconds (macOS LaunchAgent)."""
+    import os
+    import plistlib
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    from nps import config
+
+    config.INBOX_DIR.mkdir(parents=True, exist_ok=True)
+    nps_bin = shutil.which("nps") or str(Path.home() / ".local/bin/nps")
+    plist = {
+        "Label": LAUNCH_LABEL,
+        "ProgramArguments": [nps_bin, "ingest", "--quiet"],
+        "WatchPaths": [str(config.INBOX_DIR)],
+        "RunAtLoad": True,
+        "StandardOutPath": str(config.REPORTS_DIR / "inbox-watcher.log"),
+        "StandardErrorPath": str(config.REPORTS_DIR / "inbox-watcher.log"),
+        "EnvironmentVariables": {"PATH": f"{Path.home() / '.local/bin'}:/usr/bin:/bin:/usr/sbin:/sbin"},
+    }
+    config.REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    path = _plist_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    uid = os.getuid()
+    subprocess.run(["launchctl", "bootout", f"gui/{uid}/{LAUNCH_LABEL}"], capture_output=True)
+    path.write_bytes(plistlib.dumps(plist))
+    r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(path)], capture_output=True, text=True)
+    if r.returncode != 0:
+        console.print(f"[red]Could not start the watcher:[/red] {r.stderr.strip()}")
+        raise typer.Exit(1)
+    console.print(f"Watching [bold]{config.INBOX_DIR}[/bold]. Save portfolio files there; they load automatically.")
+
+
+@inbox_app.command("status")
+def inbox_status() -> None:
+    import os
+    import subprocess
+
+    from nps import config
+
+    r = subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{LAUNCH_LABEL}"], capture_output=True, text=True)
+    console.print(f"Inbox: {config.INBOX_DIR}")
+    console.print("Watcher: [green]running[/green]" if r.returncode == 0 else "Watcher: [red]not installed[/red] (run: nps inbox install)")
+    for sub in ("processed", "needs-attention"):
+        d = config.INBOX_DIR / sub
+        n = len([f for f in d.iterdir() if not f.name.endswith(".txt")]) if d.exists() else 0
+        console.print(f"  {sub}: {n} file(s)")
+
+
+@inbox_app.command("remove")
+def inbox_remove() -> None:
+    import os
+    import subprocess
+
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}/{LAUNCH_LABEL}"], capture_output=True)
+    _plist_path().unlink(missing_ok=True)
+    console.print("Watcher removed. Files already in the inbox are left as they are.")
 
 
 @run_app.command("mf")

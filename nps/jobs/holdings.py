@@ -20,7 +20,8 @@ from nps.normalise.instruments import map_positions
 from nps.parsers import pf_portfolio
 from nps.parsers.pf_sheet import LayoutUnknown, ParsedSheet
 
-PFM = {"lic": "PFM003", "aditya_birla": "PFM010", "icici": "PFM007", "dsp": "PFM014", "axis": "PFM013"}
+PFM = {"lic": "PFM003", "aditya_birla": "PFM010", "icici": "PFM007", "dsp": "PFM014", "axis": "PFM013",
+       "kotak": "PFM005", "sbi": "PFM001", "uti": "PFM002", "hdfc": "PFM008", "tata": "PFM011"}
 
 
 def _paise(d) -> int:

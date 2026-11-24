@@ -57,7 +57,7 @@
 | Tata | ⚠️ | page renders but document API is encrypted and currently 404 |
 | SBI | ❌ | browser-fingerprint bot check |
 | UTI | ❌ | Radware bot page |
-| Kotak | ❌ | Radware bot manager (rarely lets a request through) |
+| Kotak | ❌ | Radware bot manager on every path (corrected: no request ever got through) |
 | HDFC | ❌ | 403 for everything incl. robots.txt |
 | Max Life | — | cert expired; likely merged into Axis (to confirm) |
 
@@ -105,3 +105,7 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - Gates: M1 spot check; M3 30 popups (now verify_2026-10 has 10 schemes).
 - Review: same-price duplicate lots (ICICI Bagmane REIT), mfapi.in as MF NAV source.
 - Blocked PFs (SBI, UTI, Kotak, HDFC) and Tata: decide on outreach or a manual drop folder.
+
+## 2026-11-24: Inbox for blocked funds
+- `~/NPS Inbox` + folder watcher (`nps inbox install|status|remove`, `nps ingest`). Kotak layout added (and standard layouts for SBI/UTI/HDFC/Tata, unverified until a file arrives). Kotak Oct 2026 loaded via the watcher. 114 tests pass.
+- Probes recorded: no sitemap/feed/archive route for SBI, UTI, Kotak, HDFC, Tata; Kotak note corrected (never got through).

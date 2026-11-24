@@ -1,5 +1,7 @@
 pf: kotak
 pfm_id: PFM005
-status: blocked (intermittent)
+status: inbox (operator saves the monthly file; loaded automatically)
 page: https://www.kotakpensionfund.com/Kotak/Portfolio
-finding: Radware bot manager (redirect to validate.perfdrive.com, or an 8.7 KB challenge page). One request in three days returned the page. Not bypassed.
+finding: 'Radware bot manager on every path (robots.txt and sitemap.xml return the same 7 KB challenge page). Correction 24 Nov 2026: an earlier note said one request got through; that 8.7 KB response was also the challenge page. Not bypassed.'
+archive: 'Internet Archive: 2 spreadsheets ever captured, none of them portfolios (checked 24 Nov 2026).'
+inbox_layout: 'Web Portfolio Monthly_<ddmmyyyy>.xlsx, one sheet per scheme ("Scheme E Tier I"...), labels inline ("Name of the Pension Fund : ..."), name column "Security Name". Oct 2026: 52 lines, 100% value = AUM.'

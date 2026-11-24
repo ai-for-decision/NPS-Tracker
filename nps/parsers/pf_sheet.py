@@ -86,7 +86,7 @@ class ParsedSheet:
 
 HEADER_KEYS = {
     "isin": re.compile(r"^isin", re.I),
-    "name": re.compile(r"^(particulars|name of (the )?instrument)", re.I),
+    "name": re.compile(r"^(particulars|name of (the )?instrument|security name|name of (the )?security)", re.I),
     "industry": re.compile(r"^industry", re.I),
     "quantity": re.compile(r"^quantity", re.I),
     "value": re.compile(r"market\s*(/\s*fair\s*)?value", re.I),

@@ -3,3 +3,4 @@ pfm_id: PFM002
 status: blocked
 page: https://www.utipension.com/retirement-solutions?ID=3
 finding: Radware bot-manager page ("Radware Page" loader) instead of content. Not bypassed.
+machine_routes: 'robots.txt and sitemap.xml reachable, but the sitemap lists no portfolio pages or files. Internet Archive: no spreadsheets captured. (checked 24 Nov 2026)'

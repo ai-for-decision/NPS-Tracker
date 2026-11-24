@@ -70,7 +70,23 @@ LAYOUTS = {
         fund_label=re.compile(r"^name of the pension fund\s*:?", re.I),
         fund_must_match=re.compile(pat, re.I),
     ) for pf, pat in (("icici", r"\bICICI\b"), ("dsp", r"\bDSP\b"), ("axis", r"\bAXIS\b"))},
+    # Files that reach us through the inbox folder (sites block automated access). Same PFRDA labels;
+    # every sheet is tried and family_from_label keeps the schemes we know.
+    **{pf: PfLayout(
+        pf=pf,
+        fingerprint=lambda names: len(names) >= 1,
+        sheets=lambda names: list(names),
+        as_of_label=re.compile(r"portfolio statement as on", re.I),
+        scheme_label=re.compile(r"^name of the scheme\s*:?", re.I),
+        fund_label=re.compile(r"^name of the pension fund\s*:?", re.I),
+        fund_must_match=re.compile(pat, re.I),
+    ) for pf, pat in (("kotak", r"\bKOTAK\b"), ("sbi", r"\bSBI\b"), ("uti", r"\bUTI\b"),
+                      ("hdfc", r"\bHDFC\b"), ("tata", r"\bTATA\b"))},
 }
+
+# Which PF a workbook belongs to, from its "Name of the Pension Fund" label (order matters: most specific first).
+FUND_PATTERNS = [(pf, LAYOUTS[pf].fund_must_match) for pf in
+                 ("aditya_birla", "icici", "dsp", "axis", "kotak", "sbi", "uti", "hdfc", "tata", "lic")]
 
 
 def parse(pf: str, content: bytes, only_family: str | None = None) -> dict[str, ParsedSheet]:
