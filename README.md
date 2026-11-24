@@ -29,4 +29,4 @@ Reports are written to `reports/`; data lives in `data/` (both stay on this lapt
 
 - `uv` and Python 3.12 via uv, Node 22 in `~/.local/opt/node`, all in user space.
 - `uv tool install --editable .` puts `nps` in `~/.local/bin`.
-- Developers: `uv sync` then `uv run pytest`.
+- Developers: `uv sync` then `uv run pytest`; browser tests: `cd web && npm run e2e` (starts its own server on :8123).

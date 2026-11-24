@@ -216,3 +216,62 @@ export function ErrorBox({ error, onRetry }: { error: string; onRetry?: () => vo
     </div>
   );
 }
+
+/* ---------- Hover card: opens on hover (120 ms) or focus, click pins it, Esc closes ---------- */
+export function HoverCard({ trigger, children, width = "w-72", label, placement = "bottom-start" }: {
+  trigger: ReactNode; children: ReactNode; width?: string; label: string;
+  placement?: "bottom-start" | "bottom-end" | "right-start" | "left-start" | "top-start";
+}) {
+  const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
+  const { refs, floatingStyles, context } = useFloating({
+    open, onOpenChange: (o) => { setOpen(o); if (!o) setPinned(false); }, placement, whileElementsMounted: autoUpdate,
+    middleware: [offset(6), flip(), shift({ padding: 8 })],
+  });
+  const { getReferenceProps, getFloatingProps } = useInteractions([
+    useHover(context, { delay: { open: 120, close: 80 }, enabled: !pinned, handleClose: safePolygon() }),
+    useFocus(context, { enabled: !pinned }), useDismiss(context), useRole(context, { role: "dialog" }),
+  ]);
+  return (
+    <>
+      <span ref={refs.setReference} tabIndex={0} aria-label={label} className="inline-block cursor-help outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
+        {...getReferenceProps({ onClick: (e) => { e.stopPropagation(); setPinned(true); setOpen(true); } })}>
+        {trigger}
+      </span>
+      {open && (
+        <FloatingPortal>
+          <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} data-testid="hovercard"
+            className={`pop z-50 ${width} p-3 text-[13px] text-left font-normal normal-case`}>
+            {children}
+          </div>
+        </FloatingPortal>
+      )}
+    </>
+  );
+}
+
+/* ---------- Labelled horizontal bars: every slice readable, however small ---------- */
+export function BarList({ items, unit = "%", valueLabel }: {
+  items: { label: string; value: number; color?: string; sub?: string }[]; unit?: string; valueLabel?: (v: number) => string;
+}) {
+  const max = Math.max(...items.map((i) => Math.abs(i.value)), 0.0001);
+  return (
+    <div className="space-y-1.5">
+      {items.map((i) => (
+        <div key={i.label} className="grid grid-cols-[1fr,auto] gap-x-3 items-center">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[12px]">
+              {i.color && <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: i.color }} />}
+              <span className="truncate">{i.label}</span>
+              {i.sub && <span className="text-muted truncate">{i.sub}</span>}
+            </div>
+            <div className="h-1.5 mt-0.5 rounded-full bg-panel overflow-hidden">
+              <div className="h-full rounded-full" style={{ width: `${Math.max(1.5, (Math.abs(i.value) / max) * 100)}%`, background: i.color ?? "var(--accent)" }} />
+            </div>
+          </div>
+          <span className="num text-[12px] font-medium">{valueLabel ? valueLabel(i.value) : `${i.value.toFixed(2)}${unit}`}</span>
+        </div>
+      ))}
+    </div>
+  );
+}

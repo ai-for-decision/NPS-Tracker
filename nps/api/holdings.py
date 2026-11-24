@@ -6,6 +6,7 @@ The browser only formats them.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date
 
@@ -13,11 +14,30 @@ import sqlalchemy as sa
 from fastapi import APIRouter, Depends, HTTPException
 
 from nps import config
+from nps.compute.holding_change import prev_month
 from nps.db import DB
 
-GROUPS = {"equity": "Equity", "preference": "Equity", "reit_invit": "REIT / InvIT", "mf_unit": "MF / ETF units",
-          "treps_repo": "Cash, TREPS & NCA", "cash_nca": "Cash, TREPS & NCA", "unclassified": "Unclassified"}
-GROUP_ORDER = ["Equity", "REIT / InvIT", "MF / ETF units", "Cash, TREPS & NCA", "Unclassified"]
+GROUP_ORDER = ["Equity", "REIT / InvIT", "Equity ETFs & funds", "Gold & silver ETFs", "Liquid & overnight funds",
+               "Cash, TREPS & NCA", "Unclassified"]
+_GOLD = re.compile(r"\b(gold|silver)\b", re.I)
+_LIQUID = re.compile(r"liquid|overnight|money[- ]market|treasury|not itemised", re.I)
+
+
+def category(asset_type: str, name: str) -> str:
+    """Display category of an instrument. Fixed rules on asset type and name (see DECISIONS.md)."""
+    if asset_type in ("equity", "preference"):
+        return "Equity"
+    if asset_type == "reit_invit":
+        return "REIT / InvIT"
+    if asset_type == "mf_unit":
+        if _GOLD.search(name or ""):
+            return "Gold & silver ETFs"
+        if _LIQUID.search(name or ""):
+            return "Liquid & overnight funds"
+        return "Equity ETFs & funds"
+    if asset_type in ("treps_repo", "cash_nca"):
+        return "Cash, TREPS & NCA"
+    return "Unclassified"
 
 
 def _d(x) -> date | None:
@@ -88,13 +108,13 @@ def router(db_dep) -> APIRouter:
         spark = defaultdict(list)
         for x in spark_rows:
             if _d(x.month) <= latest:
-                spark[x.instrument_id].append(_pct(x.w_e6))
+                spark[x.instrument_id].append({"month": _d(x.month).isoformat(), "w": _pct(x.w_e6)})
         by_inst: dict[int, dict] = {}
         for x in rows:
             mo = _d(x.month)
             it = by_inst.setdefault(x.instrument_id, {
                 "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin, "asset_type": x.asset_type,
-                "group": GROUPS.get(x.asset_type, "Unclassified"), "industry": x.industry, "cells": {}, "change": None,
+                "group": category(x.asset_type, x.name), "industry": x.industry, "cells": {}, "change": None,
                 "spark": spark.get(x.instrument_id, [])[-12:]})
             it["cells"][mo.isoformat()] = {"w": _pct(x.w_e6), "q": None if x.q_e3 is None else x.q_e3 / 1000,
                                            "v": _rs(x.v_paise), "status": x.status}
@@ -125,9 +145,26 @@ def router(db_dep) -> APIRouter:
                 totals[g] = per
         grand = {mo.isoformat(): {"w": round(sum(v["w"] for g in totals.values() for k, v in g.items() if k == mo.isoformat()), 6),
                                   "aum": _rs(aum), "as_of": as_of} for (mo, as_of, aum) in window}
+        # per-month fund summary: AUM, change vs previous loaded month, NAV return, money traded
+        aum_by = {mo: aum for (mo, _a, aum) in loaded}
+        stats = {}
+        for (mo, as_of, aum) in window:
+            mrows = [x for x in rows if _d(x.month) == mo]
+            r_p = next((x.r_p_e6 for x in mrows if x.r_p_e6 is not None), None)
+            prev = prev_month(mo)
+            flows = [x.flow_paise for x in mrows if x.flow_paise is not None]
+            stats[mo.isoformat()] = {
+                "aum": _rs(aum), "as_of": as_of,
+                "aum_prev": _rs(aum_by.get(prev)),
+                "aum_change_pct": None if prev not in aum_by else round((aum - aum_by[prev]) / aum_by[prev] * 100, 4),
+                "nav_return_pct": _pct(r_p),
+                "buys": _rs(sum(f for f in flows if f > 0)) if flows else None,
+                "sells": _rs(sum(f for f in flows if f < 0)) if flows else None,
+            }
         return {"scheme": scheme, "pf": fam.short_name if fam else None, "family": fam.family if fam else None,
                 "months": [x.isoformat() for x in ms], "as_of": {x[0].isoformat(): x[1] for x in window},
-                "latest": latest, "rows": items, "group_totals": totals, "grand": grand}
+                "latest": latest, "rows": items, "group_totals": totals, "grand": grand, "month_stats": stats,
+                "group_order": GROUP_ORDER}
 
     @r.get("/popup")
     def popup(scheme: str, month: date, instrument: int, db: DB = Depends(db_dep)):

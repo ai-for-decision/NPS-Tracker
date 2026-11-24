@@ -1,11 +1,11 @@
 "use client";
 
-import { ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Sparkline } from "./Sparkline";
 import { HoldingPopup } from "./HoldingPopup";
 import { Rule, RulesPanel, evalRules } from "./RulesPanel";
-import { Card, Empty, ErrorBox, HowTo, InfoTip, Menu, MultiSelect, PageHeader, Segmented, Stat, StatusBadge } from "./ui";
+import { BarList, Card, Empty, ErrorBox, HoverCard, HowTo, InfoTip, Menu, MultiSelect, PageHeader, Segmented, Stat, StatusBadge } from "./ui";
 import { count, monthLabel, pp, rupees, useNumMode } from "@/lib/money";
 import type { GlossaryKey } from "@/lib/glossary";
 
@@ -19,12 +19,16 @@ interface Change {
 export interface TRow {
   instrument_id: number; name: string; isin: string | null; asset_type: string; group: string; industry: string | null;
   cells: Record<string, { w: number | null; q: number | null; v: number | null; status: string }>;
-  change: Change | null; spark: number[];
+  change: Change | null; spark: { month: string; w: number | null }[];
+}
+interface MonthStat {
+  aum: number; as_of: string; aum_prev: number | null; aum_change_pct: number | null; nav_return_pct: number | null;
+  buys: number | null; sells: number | null;
 }
 interface TData {
   scheme: string; pf: string; family: string; months: string[]; as_of: Record<string, string>; latest: string;
   rows: TRow[]; group_totals: Record<string, Record<string, { w: number; v: number }>>;
-  grand: Record<string, { w: number; aum: number; as_of: string }>;
+  grand: Record<string, { w: number; aum: number; as_of: string }>; month_stats: Record<string, MonthStat>; group_order: string[];
 }
 interface SchemeInfo {
   scheme_key: string; pf: string; family: string; months: { month: string; as_of: string }[];
@@ -34,18 +38,17 @@ interface SchemeInfo {
 const STATUS_ORDER: Record<string, number> = { NEW: 0, REENTRY: 1, ADD: 2, TRIM: 3, EXIT: 4, HOLD: 5, NA: 6 };
 const STATUSES = ["NEW", "REENTRY", "ADD", "TRIM", "EXIT", "HOLD", "NA"];
 
-/* Compact-view metric columns the user can switch on/off */
 type MetricKey = "spark" | "q" | "v" | "dq" | "dv" | "flow" | "pe" | "active" | "held";
-const METRICS: { key: MetricKey; label: string; info?: GlossaryKey; def: boolean }[] = [
-  { key: "spark", label: "Weight trend", info: "weight", def: true },
+const METRICS: { key: MetricKey; label: string; def: boolean }[] = [
+  { key: "spark", label: "Weight trend", def: true },
   { key: "q", label: "Shares", def: true },
   { key: "v", label: "Value", def: true },
   { key: "dq", label: "Δ shares", def: true },
   { key: "dv", label: "Δ value", def: false },
-  { key: "flow", label: "Flow ₹", info: "flow", def: true },
-  { key: "pe", label: "Price effect", info: "priceEffect", def: false },
-  { key: "active", label: "Active Δw", info: "activeDw", def: true },
-  { key: "held", label: "Months held", info: "monthsHeld", def: true },
+  { key: "flow", label: "Flow ₹", def: true },
+  { key: "pe", label: "Price effect", def: false },
+  { key: "active", label: "Active Δw", def: true },
+  { key: "held", label: "Months held", def: true },
 ];
 
 /** sort keys: name | m:<iso month> | flow (abs) | buys | sells | status | q | v | dq | dv | pe | active | held */
@@ -68,6 +71,7 @@ function sortValue(r: TRow, key: string): number | string {
   }
   return 0;
 }
+const signCls = (v: number | null | undefined) => ((v ?? 0) > 0 ? "text-pos" : (v ?? 0) < 0 ? "text-neg" : "");
 
 export default function Tracker() {
   const router = useRouter();
@@ -81,10 +85,12 @@ export default function Tracker() {
   const [showRules, setShowRules] = useState(false);
   const [active, setActive] = useState(0);
   const [q, setQ] = useState("");
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const bodyRef = useRef<HTMLTableSectionElement>(null);
 
   const scheme = params.get("scheme") ?? "";
   const view = params.get("view") === "compact" ? "compact" : "wide";
+  const layout = params.get("layout") === "flat" ? "flat" : "grouped";
   const nMonths = Number(params.get("m") ?? 4);
   const month = params.get("month") ?? "";
   const sortRaw = params.get("sort") ?? "flow.desc";
@@ -121,7 +127,7 @@ export default function Tracker() {
   const groupOpts = useMemo(() => {
     const c = new Map<string, number>();
     data?.rows.forEach((r) => c.set(r.group, (c.get(r.group) ?? 0) + 1));
-    return [...c.entries()].map(([g, n]) => ({ value: g, label: g, count: n }));
+    return (data?.group_order ?? []).filter((g) => c.has(g)).map((g) => ({ value: g, label: g, count: c.get(g) }));
   }, [data]);
   const statusOpts = useMemo(() => STATUSES.map((s) => ({
     value: s, label: s, count: data?.rows.filter((r) => (r.change?.status ?? "NA") === s).length ?? 0,
@@ -134,43 +140,44 @@ export default function Tracker() {
       (statusSel.size === 0 || statusSel.has(r.change?.status ?? "NA")) &&
       words.every((w) => `${r.name} ${r.isin ?? ""} ${r.industry ?? ""}`.toLowerCase().includes(w)));
     const dir = sortDir === "asc" ? 1 : -1;
+    const order = data.group_order;
     return out.sort((a, b) => {
+      if (layout === "grouped" && a.group !== b.group) return order.indexOf(a.group) - order.indexOf(b.group);
       const x = sortValue(a, sortKey), y = sortValue(b, sortKey);
       return (x < y ? -1 : x > y ? 1 : 0) * dir;
     });
-  }, [data, groupSel, statusSel, q, sortKey, sortDir]);
+  }, [data, groupSel, statusSel, q, sortKey, sortDir, layout]);
+  const visibleRows = useMemo(() => (layout === "grouped" ? rows.filter((r) => !collapsed.has(r.group)) : rows), [rows, collapsed, layout]);
   const fired = useMemo(() => new Map(rows.map((r) => [r.instrument_id, evalRules(rules, r)])), [rows, rules]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === "INPUT" || tag === "SELECT" || e.metaKey || e.ctrlKey) return;
-      if (e.key === "j" || e.key === "k") { e.preventDefault(); setActive((a) => Math.max(0, Math.min(rows.length - 1, a + (e.key === "j" ? 1 : -1)))); }
+      if (e.key === "j" || e.key === "k") { e.preventDefault(); setActive((a) => Math.max(0, Math.min(visibleRows.length - 1, a + (e.key === "j" ? 1 : -1)))); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [rows.length]);
+  }, [visibleRows.length]);
   useEffect(() => { bodyRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: "nearest" }); }, [active]);
 
-  // summary of the latest month's changes
   const summary = useMemo(() => {
     const ch = (data?.rows ?? []).map((r) => r.change).filter(Boolean) as Change[];
     const n = (s: string) => ch.filter((c) => c.status === s).length;
     return {
       holdings: (data?.rows ?? []).filter((r) => r.cells[data!.latest]?.v).length,
       newN: n("NEW") + n("REENTRY"), add: n("ADD"), trim: n("TRIM"), exit: n("EXIT"),
-      buys: ch.reduce((s, c) => s + Math.max(0, c.flow ?? 0), 0), sells: ch.reduce((s, c) => s + Math.min(0, c.flow ?? 0), 0),
       prev: ch.find((c) => c.prev_month)?.prev_month ?? null,
     };
   }, [data]);
 
   const latest = data?.latest ?? "";
   const grandLatest = data?.grand[latest];
+  const stLatest = data?.month_stats[latest];
   const reconciles = grandLatest ? Math.abs(grandLatest.w - 100) <= 0.5 : true;
 
   const onSort = (key: string) => {
     if (key === "flow") {
-      // |flow| → biggest buys → biggest sells
       const next = sortKey === "flow" ? "buys.desc" : sortKey === "buys" ? "sells.desc" : "flow.desc";
       setParam({ sort: next === "flow.desc" ? null : next });
       return;
@@ -182,7 +189,7 @@ export default function Tracker() {
   const Th = ({ k, children, info, left, sticky }: { k?: string; children: ReactNode; info?: GlossaryKey; left?: boolean; sticky?: boolean }) => {
     const on = k && (sortKey === k || (k === "flow" && (sortKey === "buys" || sortKey === "sells")));
     return (
-      <th className={`${k ? "th-sort" : ""} ${left ? "l" : ""} ${sticky ? "sticky-col" : ""}`} onClick={k ? () => onSort(k) : undefined}
+      <th className={`${k ? "th-sort" : ""} ${left ? "l" : ""} ${sticky ? "sticky-col" : ""} align-bottom`} onClick={k ? () => onSort(k) : undefined}
         aria-sort={on ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
         <span className="inline-flex items-center gap-1">
           {children}
@@ -192,9 +199,146 @@ export default function Tracker() {
       </th>
     );
   };
+  const MonthHead = ({ m }: { m: string }) => {
+    const st = data!.month_stats[m];
+    const on = sortKey === `m:${m}`;
+    return (
+      <th className="th-sort align-bottom" onClick={() => onSort(`m:${m}`)} aria-sort={on ? (sortDir === "asc" ? "ascending" : "descending") : "none"} data-testid={`month-head-${m}`}>
+        <div className="text-fg font-semibold text-[13px]">{monthLabel(m)} {on && <span className="text-accent">{sortDir === "asc" ? "↑" : "↓"}</span>}</div>
+        <span onClick={(e) => e.stopPropagation()}>
+          <HoverCard label={`Fund summary for ${monthLabel(m)}`} width="w-72" placement="bottom-end" trigger={
+            <span className="block text-[11px] leading-4">
+              <span className="text-fg num">{rupees(st?.aum, mode)}</span><br />
+              <span className="text-muted">NAV </span>
+              <span className={`num ${signCls(st?.nav_return_pct)}`} data-testid={`nav-return-${m}`}>{st?.nav_return_pct === null || st?.nav_return_pct === undefined ? "—" : `${pp(st.nav_return_pct, 2)}%`}</span>
+            </span>
+          }>
+            <div className="font-semibold mb-2">{data!.pf} · {monthLabel(m)} <span className="text-muted font-normal">(as on {st?.as_of})</span></div>
+            <div className="grid grid-cols-[1fr,auto] gap-x-4 gap-y-1 num">
+              <span className="text-muted">AUM</span><span>{rupees(st?.aum, mode)}</span>
+              <span className="text-muted">Previous month</span><span>{st?.aum_prev ? rupees(st.aum_prev, mode) : "not loaded"}</span>
+              <span className="text-muted inline-flex items-center gap-1">AUM change <InfoTip k="aumChange" /></span>
+              <span className={signCls(st?.aum_change_pct)}>{st?.aum_change_pct === null || st?.aum_change_pct === undefined ? "—" : `${pp(st.aum_change_pct, 2)}%`}</span>
+              <span className="text-muted inline-flex items-center gap-1">Fund NAV return <InfoTip k="navReturn" /></span>
+              <span className={signCls(st?.nav_return_pct)}>{st?.nav_return_pct === null || st?.nav_return_pct === undefined ? "—" : `${pp(st.nav_return_pct, 2)}%`}</span>
+              <span className="text-muted">Bought</span><span className="text-pos">{rupees(st?.buys, mode)}</span>
+              <span className="text-muted">Sold</span><span className="text-neg">{rupees(st?.sells, mode)}</span>
+            </div>
+            {st?.aum_change_pct !== null && st?.aum_change_pct !== undefined && st?.nav_return_pct !== null && st?.nav_return_pct !== undefined && (
+              <div className="text-[12px] text-muted mt-2">
+                {st.aum_change_pct > st.nav_return_pct ? "AUM grew faster than NAV: net new money came in." : "AUM grew slower than NAV: net money went out."}
+              </div>
+            )}
+          </HoverCard>
+        </span>
+        <div className="text-subtle font-normal text-[11px]">% · shares</div>
+      </th>
+    );
+  };
   const nps = schemes?.filter((s) => !s.scheme_key.startsWith("MF")) ?? [];
   const mfs = schemes?.filter((s) => s.scheme_key.startsWith("MF")) ?? [];
   const show = (k: MetricKey) => metricSel.has(k);
+  const nCols = view === "wide" ? 2 + (data?.months.length ?? 0) + 1 : 2 + metricSel.size;
+
+  const renderRow = (r: TRow, idx: number) => {
+    const c = r.change;
+    const hits = fired.get(r.instrument_id) ?? [];
+    return (
+      <tr key={r.instrument_id} data-idx={idx} data-testid="holding-row" onClick={() => setActive(idx)} className={idx === active ? "is-active" : ""}>
+        <td className="sticky-col l" style={{ boxShadow: hits.length ? `inset 4px 0 0 ${hits[0].color}` : undefined }}
+          title={hits.length ? `Rules: ${hits.map((h) => h.name).join(", ")}` : undefined}>
+          <div className={`max-w-[20rem] ${layout === "grouped" ? "pl-3" : ""}`}>
+            <HoldingPopup scheme={data!.scheme} month={data!.latest} instrument={r.instrument_id} mode={mode}>
+              <span className="font-medium hover:text-accent">{r.name}</span>
+            </HoldingPopup>
+            <div className="text-[11px] text-muted truncate">{layout === "flat" ? `${r.group} · ` : ""}{r.industry ?? r.isin ?? ""}</div>
+          </div>
+        </td>
+        {view === "wide" ? (
+          <>
+            {data!.months.map((m) => {
+              const cell = r.cells[m];
+              return (
+                <td key={m} className="num">
+                  {cell && cell.w ? <><div>{pp(cell.w, 2, false)}%</div><div className="text-[11px] text-muted">{count(cell.q, mode)}</div></> : <span className="text-subtle">—</span>}
+                </td>
+              );
+            })}
+            <td className={`num ${signCls(c?.flow)}`}>{rupees(c?.flow, mode, true)}</td>
+          </>
+        ) : (
+          <>
+            {show("spark") && (
+              <td>
+                <HoverCard label={`Weight by month for ${r.name}`} width="w-64" placement="left-start" trigger={
+                  <span className="inline-flex items-center gap-1.5" data-testid="weight-trend">
+                    <Sparkline values={r.spark.map((x) => x.w ?? 0)} width={72} height={20} />
+                    <span className="text-[10px] text-subtle">{r.spark.length ? `${monthLabel(r.spark[0].month)}–${monthLabel(r.spark[r.spark.length - 1].month)}` : ""}</span>
+                  </span>
+                }>
+                  <div className="font-semibold mb-0.5 truncate">{r.name}</div>
+                  <div className="text-[12px] text-muted mb-2">Weight (% of AUM) by month</div>
+                  <BarList items={r.spark.slice().reverse().map((x) => ({ label: monthLabel(x.month), value: x.w ?? 0 }))} valueLabel={(v) => `${v.toFixed(3)}%`} />
+                </HoverCard>
+              </td>
+            )}
+            {show("q") && <td className="num">{count(c?.q, mode)}</td>}
+            {show("v") && <td className="num">{rupees(c?.v, mode)}</td>}
+            {show("dq") && <td className="num">{c?.negligible_base ? <span title="previous position was negligible">{count(c?.dq, mode, true)}</span>
+              : c?.dq_pct !== null && c?.dq_pct !== undefined ? `${pp(c.dq_pct, 1)}%` : count(c?.dq, mode, true)}</td>}
+            {show("dv") && <td className="num">{rupees(c?.dv, mode, true)}</td>}
+            {show("flow") && <td className={`num ${signCls(c?.flow)}`}>{rupees(c?.flow, mode, true)}</td>}
+            {show("pe") && <td className="num">{rupees(c?.price_effect, mode, true)}</td>}
+            {show("active") && <td className={`num ${signCls(c?.active_dw)}`}>{pp(c?.active_dw, 3)}</td>}
+            {show("held") && <td className="num">{c?.months_held ?? "—"}</td>}
+          </>
+        )}
+        <td className="l">{c ? <StatusBadge status={c.status} negligible={c.negligible_base} estimated={c.estimated} /> : "—"}</td>
+      </tr>
+    );
+  };
+
+  const groupHeader = (g: string, n: number) => {
+    const per = data!.group_totals[g] ?? {};
+    const isCollapsed = collapsed.has(g);
+    const toggle = () => setCollapsed((s) => { const x = new Set(s); if (x.has(g)) x.delete(g); else x.add(g); return x; });
+    return (
+      <tr key={`g:${g}`} className="cursor-pointer" onClick={toggle} data-testid="group-row" aria-expanded={!isCollapsed}>
+        <td className="sticky-col l" style={{ background: "var(--panel)" }}>
+          <span className="inline-flex items-center gap-2 font-semibold">
+            <span className="text-muted w-3">{isCollapsed ? "▸" : "▾"}</span>{g}
+            <span className="text-[11px] font-normal text-muted">{n} holding{n === 1 ? "" : "s"}</span>
+          </span>
+        </td>
+        {view === "wide" ? (
+          <>
+            {data!.months.map((m) => <td key={m} className="num font-semibold" style={{ background: "var(--panel)" }}>{per[m] ? `${pp(per[m].w, 2, false)}%` : "—"}</td>)}
+            <td style={{ background: "var(--panel)" }} />
+          </>
+        ) : (
+          <td colSpan={metricSel.size} className="num font-semibold" style={{ background: "var(--panel)" }}>
+            {per[latest] ? `${rupees(per[latest].v, mode)} · ${pp(per[latest].w, 2, false)}% of AUM` : ""}
+          </td>
+        )}
+        <td style={{ background: "var(--panel)" }} />
+      </tr>
+    );
+  };
+
+  let idx = -1;
+  const body: ReactNode[] = [];
+  if (data) {
+    if (layout === "grouped") {
+      for (const g of data.group_order) {
+        const gr = rows.filter((r) => r.group === g);
+        if (!gr.length) continue;
+        body.push(groupHeader(g, gr.length));
+        if (!collapsed.has(g)) gr.forEach((r) => { idx += 1; body.push(renderRow(r, idx)); });
+      }
+    } else {
+      rows.forEach((r) => { idx += 1; body.push(renderRow(r, idx)); });
+    }
+  }
 
   return (
     <div>
@@ -219,29 +363,32 @@ export default function Tracker() {
       )}
 
       {data && (
-        <div className="flex flex-wrap gap-3 mb-3">
-          <Stat label="AUM" value={rupees(grandLatest?.aum, mode)} sub={`as on ${grandLatest?.as_of}`} />
+        <div className="flex flex-wrap gap-3 mb-3" data-testid="summary">
+          <Stat label="AUM" value={rupees(stLatest?.aum, mode)} sub={stLatest?.aum_change_pct !== null && stLatest?.aum_change_pct !== undefined
+            ? <span className={signCls(stLatest.aum_change_pct)}>{pp(stLatest.aum_change_pct, 2)}% vs last month</span> : `as on ${stLatest?.as_of}`} info="aumChange" />
+          <Stat label="Fund return (month)" value={stLatest?.nav_return_pct === null || stLatest?.nav_return_pct === undefined ? "—" : `${pp(stLatest.nav_return_pct, 2)}%`}
+            tone={(stLatest?.nav_return_pct ?? 0) >= 0 ? "pos" : "neg"} sub="NAV change" info="navReturn" />
           <Stat label="Holdings" value={summary.holdings} sub={`${data.rows.length} incl. exits`} />
-          <Stat label="New / re-entered" value={summary.newN} tone={summary.newN ? "pos" : undefined} info="status" />
-          <Stat label="Added / trimmed" value={<>{summary.add} <span className="text-subtle">/</span> {summary.trim}</>} sub="≥ 5% change in shares" />
-          <Stat label="Exited" value={summary.exit} tone={summary.exit ? "neg" : undefined} />
-          <Stat label="Bought / sold" value={<><span className="text-pos">{rupees(summary.buys, mode)}</span></>} sub={<span className="text-neg">{rupees(summary.sells, mode)}</span>} info="flow" />
+          <Stat label="New / added / trimmed / exited" value={<>{summary.newN} <span className="text-subtle">/</span> {summary.add} <span className="text-subtle">/</span> {summary.trim} <span className="text-subtle">/</span> {summary.exit}</>} sub="≥ 5% change = add / trim" info="status" />
+          <Stat label="Bought / sold" value={<span className="text-pos">{rupees(stLatest?.buys, mode)}</span>} sub={<span className="text-neg">{rupees(stLatest?.sells, mode)}</span>} info="flow" />
         </div>
       )}
 
-      <HowTo items={[{ k: "flow" }, { k: "absFlow" }, { k: "activeDw" }, { k: "priceEffect" }, { k: "status" }, { k: "weight" },
-        { title: "Sorting", body: "Click any column header to sort, including a month (sorts by weight in that month). Click again to reverse." },
-        { title: "Popups", body: "Hover a holding's name for every number behind it and the exact source file row; click to pin, Esc to close. j / k move between rows." }]} />
+      <HowTo items={[{ k: "flow" }, { k: "absFlow" }, { k: "activeDw" }, { k: "category" }, { k: "navReturn" }, { k: "status" },
+        { title: "Sorting", body: "Click any column header to sort, including a month (by weight in that month). Click again to reverse. In 'By category' layout holdings sort within their category." },
+        { title: "Popups", body: "Hover a holding's name for every number behind it and the source file row; hover a month's AUM for that month's fund summary; hover a weight trend for each month's weight. Click to pin, Esc to close." }]} />
 
       <div className="card p-3 mb-3 flex flex-wrap items-center gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a holding, ISIN or industry" aria-label="Find a holding" className="input w-64" />
-        <MultiSelect label="Asset type" options={groupOpts} selected={groupSel} onChange={(s) => setParam({ g: [...s].join(",") || null })} searchable={false} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a holding, ISIN or industry" aria-label="Find a holding" className="input w-60" />
+        <MultiSelect label="Category" options={groupOpts} selected={groupSel} onChange={(s) => setParam({ g: [...s].join(",") || null })} searchable={false} />
         <MultiSelect label="Status" options={statusOpts} selected={statusSel} onChange={(s) => setParam({ st: [...s].join(",") || null })} searchable={false} />
+        <Segmented label="Layout" value={layout} onChange={(v) => setParam({ layout: v === "grouped" ? null : v })}
+          options={[{ value: "grouped", label: "By category" }, { value: "flat", label: "Flat list" }]} />
         <Segmented label="View" value={view} onChange={(v) => setParam({ view: v === "wide" ? null : v })}
           options={[{ value: "wide", label: "Months side by side" }, { value: "compact", label: "Latest changes" }]} />
         {view === "wide" ? (
           <label className="text-[13px] text-muted flex items-center gap-1.5">Months
-            <select value={nMonths} onChange={(e) => setParam({ m: e.target.value === "4" ? null : e.target.value })} className="input">
+            <select value={nMonths} onChange={(e) => setParam({ m: e.target.value === "4" ? null : e.target.value })} className="input" aria-label="Months shown">
               {[2, 3, 4, 6, 12, 24].map((n) => <option key={n}>{n}</option>)}
             </select></label>
         ) : (
@@ -256,6 +403,10 @@ export default function Tracker() {
             ))}
           </Menu>
         )}
+        {layout === "grouped" && data && (
+          <button className="text-[12px] text-accent" onClick={() => setCollapsed((s) => (s.size ? new Set() : new Set(data.group_order)))}>
+            {collapsed.size ? "Expand all" : "Collapse all"}</button>
+        )}
         <span className="ml-auto text-[13px] text-muted">
           {rows.length} shown{flowSortLabel && <> · sorted by <b className="text-fg font-medium">{flowSortLabel}</b></>}
         </span>
@@ -267,14 +418,14 @@ export default function Tracker() {
           {!data && !error && <div className="card"><Empty>Loading…</Empty></div>}
           {data && (
             <Card pad={false}>
-              <div className="overflow-auto max-h-[calc(100vh-20rem)] rounded-[10px]">
+              <div className="overflow-auto max-h-[calc(100vh-18rem)] rounded-[10px]">
                 <table className="dt dense">
                   <thead>
                     <tr>
                       <Th k="name" left sticky>Holding</Th>
                       {view === "wide" ? (
                         <>
-                          {data.months.map((m) => <Th key={m} k={`m:${m}`}>{monthLabel(m)}<span className="text-subtle font-normal">&nbsp;% · sh</span></Th>)}
+                          {data.months.map((m) => <MonthHead key={m} m={m} />)}
                           <Th k="flow" info="flow">Flow ₹</Th>
                         </>
                       ) : (
@@ -293,72 +444,26 @@ export default function Tracker() {
                       <Th k="status" info="status" left>Status</Th>
                     </tr>
                   </thead>
-                  <tbody ref={bodyRef}>
-                    {rows.map((r, idx) => {
-                      const c = r.change;
-                      const hits = fired.get(r.instrument_id) ?? [];
-                      const flowCls = (c?.flow ?? 0) > 0 ? "text-pos" : (c?.flow ?? 0) < 0 ? "text-neg" : "";
-                      return (
-                        <tr key={r.instrument_id} data-idx={idx} onClick={() => setActive(idx)} className={idx === active ? "is-active" : ""}>
-                          <td className="sticky-col l" style={{ boxShadow: hits.length ? `inset 4px 0 0 ${hits[0].color}` : undefined }}
-                            title={hits.length ? `Rules: ${hits.map((h) => h.name).join(", ")}` : undefined}>
-                            <div className="max-w-[20rem]">
-                              <HoldingPopup scheme={data.scheme} month={data.latest} instrument={r.instrument_id} mode={mode}>
-                                <span className="font-medium hover:text-accent">{r.name}</span>
-                              </HoldingPopup>
-                              <div className="text-[11px] text-muted truncate">{r.industry ?? r.group}</div>
-                            </div>
-                          </td>
-                          {view === "wide" ? (
-                            <>
-                              {data.months.map((m) => {
-                                const cell = r.cells[m];
-                                return (
-                                  <td key={m} className="num">
-                                    {cell && cell.w ? <><div>{pp(cell.w, 2, false)}%</div><div className="text-[11px] text-muted">{count(cell.q, mode)}</div></> : <span className="text-subtle">—</span>}
-                                  </td>
-                                );
-                              })}
-                              <td className={`num ${flowCls}`}>{rupees(c?.flow, mode, true)}</td>
-                            </>
-                          ) : (
-                            <>
-                              {show("spark") && <td><Sparkline values={r.spark} width={72} height={20} /></td>}
-                              {show("q") && <td className="num">{count(c?.q, mode)}</td>}
-                              {show("v") && <td className="num">{rupees(c?.v, mode)}</td>}
-                              {show("dq") && <td className="num">{c?.negligible_base ? <span title="previous position was negligible">{count(c?.dq, mode, true)}</span>
-                                : c?.dq_pct !== null && c?.dq_pct !== undefined ? `${pp(c.dq_pct, 1)}%` : count(c?.dq, mode, true)}</td>}
-                              {show("dv") && <td className="num">{rupees(c?.dv, mode, true)}</td>}
-                              {show("flow") && <td className={`num ${flowCls}`}>{rupees(c?.flow, mode, true)}</td>}
-                              {show("pe") && <td className="num">{rupees(c?.price_effect, mode, true)}</td>}
-                              {show("active") && <td className={`num ${(c?.active_dw ?? 0) > 0 ? "text-pos" : (c?.active_dw ?? 0) < 0 ? "text-neg" : ""}`}>{pp(c?.active_dw, 3)}</td>}
-                              {show("held") && <td className="num">{c?.months_held ?? "—"}</td>}
-                            </>
-                          )}
-                          <td className="l">{c ? <StatusBadge status={c.status} negligible={c.negligible_base} estimated={c.estimated} /> : "—"}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
+                  <tbody ref={bodyRef}>{body.map((b, i) => <Fragment key={i}>{b}</Fragment>)}</tbody>
                   <tfoot>
-                    {Object.entries(data.group_totals).filter(([g]) => groupSel.size === 0 || groupSel.has(g)).map(([g, per]) => (
+                    {layout === "flat" && Object.entries(data.group_totals).filter(([g]) => groupSel.size === 0 || groupSel.has(g)).map(([g, per]) => (
                       <tr key={g}>
                         <td className="sticky-col l">{g} total</td>
                         {view === "wide"
                           ? <>{data.months.map((m) => <td key={m} className="num">{per[m] ? `${pp(per[m].w, 2, false)}%` : "—"}</td>)}<td /></>
-                          : <td colSpan={[...metricSel].length} className="num">{per[latest] ? `${rupees(per[latest].v, mode)} · ${pp(per[latest].w, 2, false)}% of AUM` : ""}</td>}
+                          : <td colSpan={metricSel.size} className="num">{per[latest] ? `${rupees(per[latest].v, mode)} · ${pp(per[latest].w, 2, false)}% of AUM` : ""}</td>}
                         <td />
                       </tr>
                     ))}
                     {groupSel.size === 0 && (
-                      <tr>
+                      <tr data-testid="grand-total">
                         <td className="sticky-col l font-semibold">All holdings</td>
                         {view === "wide"
                           ? <>{data.months.map((m) => {
                               const ok = Math.abs(data.grand[m].w - 100) <= 0.5;
                               return <td key={m} className={`num font-semibold ${ok ? "" : "text-neg"}`} title={ok ? "reconciles to 100% ± 0.5%" : "does not reconcile to 100%"}>{pp(data.grand[m].w, 2, false)}%{ok ? " ✓" : " ✗"}</td>;
                             })}<td /></>
-                          : <td colSpan={[...metricSel].length} className={`num font-semibold ${reconciles ? "" : "text-neg"}`}>{pp(grandLatest?.w, 2, false)}% of AUM {reconciles ? "✓" : "✗"}</td>}
+                          : <td colSpan={metricSel.size} className={`num font-semibold ${reconciles ? "" : "text-neg"}`}>{pp(grandLatest?.w, 2, false)}% of AUM {reconciles ? "✓" : "✗"}</td>}
                         <td />
                       </tr>
                     )}
@@ -368,6 +473,7 @@ export default function Tracker() {
               </div>
             </Card>
           )}
+          {data && <div className="sr-only" aria-live="polite">{nCols} columns</div>}
         </div>
         {showRules && <div className="w-80 shrink-0 card overflow-hidden"><RulesPanel rules={rules} setRules={setRules} rows={data?.rows ?? []} /></div>}
       </div>

@@ -117,3 +117,8 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - Biggest moves: fund picker, buys/sells, status, minimum size (server-side), totals, held-by.
 - Overlap & metrics: fund picker (server-side; fewer funds unlock more months), sortable metrics, pair selectors.
 - Fix found while testing: MF NAVs (to 23 Nov) had pushed the NPS returns date past NPS Trust's latest (20 Nov), dropping ranks; returns now use NPS NAVs only.
+
+## 2026-11-24: Tracker categories, month summaries, mix popup, test suite
+- Tracker: "By category" layout (default) with collapsible category rows and per-month subtotals (Equity, REIT/InvIT, Equity ETFs & funds, Gold & silver ETFs, Liquid & overnight funds, Cash/TREPS/NCA); "Flat list" keeps the old view. Month headers show AUM and fund NAV return; hover for AUM change, buys, sells and whether net money came in. Summary cards add fund return and AUM change. Weight-trend cells show the month range; hover lists each month's weight.
+- Overlap & metrics: mix bar → hover/click card with every slice (bar, %, ₹).
+- Tests: 129 Python (new: month stats vs hand-set NAVs, category rules, analytics mix sums to 100, moves filters) and 28 Playwright browser tests (all four pages, every new feature, light + dark, no console/API errors). Run: `uv run pytest` and `cd web && npm run e2e`.

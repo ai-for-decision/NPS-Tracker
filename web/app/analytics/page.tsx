@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { monthLabel, rupees, useNumMode } from "@/lib/money";
 import type { GlossaryKey } from "@/lib/glossary";
-import { Card, Empty, HowTo, InfoTip, MultiSelect, PageHeader, Segmented } from "@/components/ui";
+import { BarList, Card, Empty, HoverCard, HowTo, InfoTip, MultiSelect, PageHeader, Segmented } from "@/components/ui";
 
 interface SchemeM {
   scheme: string; pf: string; family: string; as_of: string; aum: number; holdings: number; top10_w: number;
@@ -21,10 +21,12 @@ interface Detail {
   only_a_rows: { name: string; w: number }[]; only_b_rows: { name: string; w: number }[];
 }
 
-const MIX_ORDER = ["Large Cap", "Mid Cap", "Small Cap", "Not in AMFI list", "REIT / InvIT", "MF / ETF units", "Cash & TREPS"];
+const MIX_ORDER = ["Large Cap", "Mid Cap", "Small Cap", "Not in AMFI list", "REIT / InvIT", "Equity ETFs & funds",
+  "Gold & silver ETFs", "Liquid & overnight funds", "Cash & TREPS"];
 const MIX_COLOR: Record<string, string> = {
   "Large Cap": "#2b59c3", "Mid Cap": "#2f9e6f", "Small Cap": "#e0a030", "Not in AMFI list": "#8e6cc9",
-  "REIT / InvIT": "#1aa1a6", "MF / ETF units": "#9aa6b6", "Cash & TREPS": "#d0d6de",
+  "REIT / InvIT": "#1aa1a6", "Equity ETFs & funds": "#5b7bd6", "Gold & silver ETFs": "#c9a227",
+  "Liquid & overnight funds": "#9aa6b6", "Cash & TREPS": "#c3cad4",
 };
 type MetricKey = "aum" | "holdings" | "top10_w" | "hhi" | "cash_w" | "turnover";
 
@@ -122,12 +124,23 @@ function AnalyticsInner() {
                       <td className="num">{s.cash_w.toFixed(2)}%</td>
                       <td className="num">{s.turnover === null ? "—" : `${s.turnover.toFixed(2)}%`}</td>
                       <td className="l min-w-[16rem]">
-                        <div className="flex h-2.5 rounded-full overflow-hidden bg-panel" aria-label="Market-cap mix">
-                          {MIX_ORDER.filter((k) => (s.cap_mix[k] ?? 0) > 0).map((k) => (
-                            <div key={k} title={`${k}: ${s.cap_mix[k].toFixed(2)}%`} style={{ width: `${s.cap_mix[k]}%`, background: MIX_COLOR[k] }} />
-                          ))}
-                        </div>
-                        <div className="text-[11px] text-muted num mt-1">Large {(s.cap_mix["Large Cap"] ?? 0).toFixed(1)} · Mid {(s.cap_mix["Mid Cap"] ?? 0).toFixed(1)} · Small {(s.cap_mix["Small Cap"] ?? 0).toFixed(1)}</div>
+                        <HoverCard label={`Market-cap and asset mix of ${s.pf}`} width="w-80" placement="left-start" trigger={
+                          <span className="block w-56">
+                            <span className="flex h-2.5 rounded-full overflow-hidden bg-panel gap-px" data-testid="mixbar">
+                              {MIX_ORDER.filter((k) => (s.cap_mix[k] ?? 0) > 0).map((k) => (
+                                <span key={k} style={{ flexGrow: s.cap_mix[k], flexBasis: 0, minWidth: 4, background: MIX_COLOR[k] }} />
+                              ))}
+                            </span>
+                            <span className="block text-[11px] text-muted num mt-1">Large {(s.cap_mix["Large Cap"] ?? 0).toFixed(1)} · Mid {(s.cap_mix["Mid Cap"] ?? 0).toFixed(1)} · Small {(s.cap_mix["Small Cap"] ?? 0).toFixed(1)} · <span className="text-accent">details</span></span>
+                          </span>
+                        }>
+                          <div className="font-semibold mb-0.5">{s.pf} · what the fund holds</div>
+                          <div className="text-[12px] text-muted mb-3">{s.family} · as on {s.as_of} · AUM {rupees(s.aum, mode)}</div>
+                          <BarList items={MIX_ORDER.filter((k) => (s.cap_mix[k] ?? 0) !== 0).map((k) => ({
+                            label: k, value: s.cap_mix[k], color: MIX_COLOR[k], sub: rupees((s.aum * s.cap_mix[k]) / 100, mode),
+                          }))} />
+                          <div className="text-[11px] text-muted mt-3">Market-cap classes from AMFI&apos;s list for the six months to {data.cap_list_period}. Every slice is shown, however small.</div>
+                        </HoverCard>
                       </td>
                     </tr>
                   ))}

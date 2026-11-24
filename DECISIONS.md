@@ -112,3 +112,7 @@
 - **Choice:** for Kotak (and SBI, UTI, HDFC, Tata) the operator saves the monthly file into `~/NPS Inbox`. A macOS LaunchAgent (`nps inbox install`) watches the folder and runs `nps ingest`: the fund is identified from the file's own "Name of the Pension Fund" label, the file is kept in the raw store, parsed, gated (C8), loaded, moved to `processed/` (or `needs-attention/` with a note) and a desktop notification is shown. `nps run daily` also empties the inbox.
 - **Why:** these sites block automated clients; disguising the tool is ruled out (CLAUDE.md rule 7). This relaxes "the operator never downloads anything" for these funds only.
 - **Verified:** Kotak Oct 2026 dropped in → loaded 4 s later by the watcher, 52 lines, Σ value = AUM.
+
+## 2026-11-24: Holding categories and the cap-mix popup
+- **Categories (fixed rules):** equity & preference → Equity; REIT/InvIT units → REIT / InvIT; fund units whose name has gold/silver → Gold & silver ETFs; liquid/overnight/money-market/T-bill → Liquid & overnight funds; other fund units → Equity ETFs & funds; TREPS/cash/NCA → Cash, TREPS & NCA. Used by the tracker's grouped view and the overlap page's mix (one function, `nps.api.holdings.category`).
+- **Cap-mix detail as labelled bars, not 3D:** the operator asked for a 3D view; CLAUDE.md §12 rules out 3D charts, and 3D distorts small slices (the very ones that were hard to see). The popup lists every slice with its own bar, % and ₹; the mini bar gives every non-zero slice a visible minimum width.

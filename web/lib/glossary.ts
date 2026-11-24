@@ -63,6 +63,18 @@ export const G = {
     title: "MSF category",
     body: "Our grouping of NPS Trust's published equity band: Equity-oriented (min equity ≥ 80%), Debt-oriented (max ≤ 25%), Flexible (0–100%), Hybrid (the rest).",
   },
+  navReturn: {
+    title: "Fund NAV return (month)",
+    body: "How much the fund's unit value (NAV) moved between the two month-end statement dates. It is the market's effect on investors' money, before any new money comes in or goes out.",
+  },
+  aumChange: {
+    title: "AUM change",
+    body: "Change in the fund's total assets vs the previous month. Roughly = NAV return + net new money from subscribers. If AUM grew faster than NAV, money came in; slower, money went out.",
+  },
+  category: {
+    title: "Categories",
+    body: "Equity · REITs & InvITs · Equity ETFs & funds · Gold & silver ETFs (name contains gold/silver) · Liquid & overnight funds · Cash, TREPS & net current assets. Each category shows its subtotal; click a category row to collapse it.",
+  },
   sameMonth: {
     title: "Same month only",
     body: "Funds are only compared for a month in which every selected fund has published, so nobody is compared against an older portfolio.",

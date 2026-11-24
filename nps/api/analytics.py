@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from nps.compute.holding_change import prev_month
 from nps.compute.overlap import Holding, is_security, metrics, overlap
+from nps.api.holdings import category
 from nps.db import DB
 from nps.sources.amfi_mcap import class_for_month
 
@@ -92,10 +93,8 @@ def router(db_dep) -> APIRouter:
                     mix["Cash & TREPS"] += h.w
                 elif h.asset_type in ("equity", "preference"):
                     mix[caps.get(h.isin, "Not in AMFI list")] += h.w
-                elif h.asset_type == "reit_invit":
-                    mix["REIT / InvIT"] += h.w
                 else:
-                    mix["MF / ETF units"] += h.w
+                    mix[category(h.asset_type, h.name)] += h.w  # REIT / InvIT, ETFs & funds, gold & silver, liquid
             out.append({"scheme": sk, "pf": meta[sk].short_name if sk in meta else sk, "family": meta[sk].family if sk in meta else "",
                         "as_of": _d(sm.as_of), "aum": sm.aum_paise / 100, "holdings": mt["holdings"], "top10_w": _f(mt["top10_w"]),
                         "hhi": _f(mt["hhi"], 1), "cash_w": _f(mt["cash_w"]), "turnover": _f(mt["turnover"]),
