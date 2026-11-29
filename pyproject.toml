@@ -17,6 +17,7 @@ dependencies = [
     "python-calamine>=0.9.1",
     "openpyxl>=3.1.5",
     "pdfplumber>=0.11.11",
+    "anthropic>=2.14.0",
 ]
 
 [project.scripts]

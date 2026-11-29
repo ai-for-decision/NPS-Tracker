@@ -10,9 +10,11 @@ app = typer.Typer(no_args_is_help=True, add_completion=False, help="NPS Portfoli
 run_app = typer.Typer(no_args_is_help=True, help="Fetch data and recompute.")
 schedule_app = typer.Typer(no_args_is_help=True, help="Manage the OS scheduled job.")
 inbox_app = typer.Typer(no_args_is_help=True, help="Folder watcher for files saved by hand (~/NPS Inbox).")
+content_app = typer.Typer(no_args_is_help=True, help="Video content: chapters, titles, descriptions, social posts.")
 app.add_typer(run_app, name="run")
 app.add_typer(schedule_app, name="schedule")
 app.add_typer(inbox_app, name="inbox")
+app.add_typer(content_app, name="content")
 console = Console()
 
 
@@ -517,3 +519,50 @@ def schedule_remove() -> None:
 
 if __name__ == "__main__":
     app()
+
+
+@content_app.command("make")
+def content_make(
+    transcript_file: str = typer.Argument(..., help="Transcript: YouTube transcript text, .srt, .vtt or Whisper .json."),
+    month: str = typer.Option(..., help="Data month the video reviews, e.g. 2026-10."),
+    category: str = typer.Option("Multi", help="Fund category code (Multi, Small, Mid, Flexi, LM, Focused, Innovation)."),
+    schemes: str = typer.Option("", help="Instead of a category: comma-separated scheme keys."),
+    title: str = typer.Option("", help="Working title (names the output folder)."),
+    video_url: str = typer.Option("", help="YouTube link, used in social posts."),
+    no_ai: bool = typer.Option(False, "--no-ai", help="Skip Claude; only write the prompt file and the code-built files."),
+) -> None:
+    """Turn one video's transcript into chapters, titles, a description and social posts (reports/content/...)."""
+    from datetime import date
+    from pathlib import Path
+
+    from nps.content import pipeline
+    from nps.content.generate import GenerationError
+
+    y, m = (int(x) for x in month.split("-"))
+    try:
+        with console.status("Reading transcript, matching names, building the fact sheet..."):
+            res = pipeline.make(Path(transcript_file), date(y, m, 1), None if schemes else category,
+                                [k for k in schemes.split(",") if k] or None, title, video_url, use_ai=not no_ai)
+    except GenerationError as e:
+        console.print(f"[red]{e}[/red]  The prompt file was still written; you can paste it into Claude instead.")
+        raise typer.Exit(1)
+    for n in res.notes:
+        console.print(f"- {n}")
+    console.print(f"\nFolder: {res.folder}")
+    if res.ai == "prompt":
+        console.print("Next: paste prompt_for_claude.md into Claude, save the reply as response.json in that folder, then:\n"
+                      f"  nps content render \"{res.folder}\"")
+    else:
+        console.print("Open START_HERE.md in that folder.")
+
+
+@content_app.command("render")
+def content_render(folder: str = typer.Argument(..., help="Output folder from `nps content make`, containing response.json.")) -> None:
+    """Build the ready-to-post files from a Claude reply saved as response.json."""
+    from pathlib import Path
+
+    from nps.content import pipeline
+
+    for n in pipeline.render(Path(folder)):
+        console.print(f"- {n}")
+    console.print(f"Open {Path(folder) / 'START_HERE.md'}")

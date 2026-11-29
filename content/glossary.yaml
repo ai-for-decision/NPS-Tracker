@@ -1,0 +1,77 @@
+# Word list for the video content pipeline (`nps content make`).
+#
+# Fund names and stock names come from the database automatically. This file only holds:
+#   corrections: words speech-to-text (YouTube captions, Whisper) gets wrong -> the right words.
+#                Whole words or phrases, case-insensitive. Every correction made is listed in the
+#                output folder (corrections.md), so you can check none of them was wrong.
+#   topics:      things you talk about that are not one stock or fund (gold, silver, cash...).
+#                They appear in the "jump to" index like stocks do.
+#   aliases:     extra names for a stock or fund, e.g. what you call it out loud.
+#                Left side: what you say. Right side: part of the name as stored in the database.
+#   disclaimer:  added to the end of every YouTube description, word for word.
+#
+# Add a line whenever a caption gets a name wrong; the next run fixes it everywhere.
+
+corrections:
+  Canada Robeco: Canara Robeco
+  Canada: Canara
+  geo platforms: Jio Platforms
+  geo platform: Jio Platforms
+  skinex: SK Hynix
+  SKHX: SK Hynix
+  SK Highix: SK Hynix
+  SK Highnix: SK Hynix
+  Aisha Motors: Eicher Motors
+  R&T Foods: LT Foods
+  Timkin: Timken
+  LNT: L&T
+  Nidia: Nvidia
+  tundan: Tandon
+  sidus: Zydus
+  zidus: Zydus
+  scanex: ScanX
+  AlphaGrip: AlphaGrep
+  Alpha grip: AlphaGrep
+  gold bees: Gold BeES
+  multiasset: multi-asset
+  monthly asset: multi-asset
+  in bitids: InvITs
+  reads: REITs
+  deeds: REITs
+  cache: cash
+  caner: Canara
+  cold: gold
+
+topics:
+  Gold: [gold, gold ETF, gold BeES, gold ETCD]
+  Silver: [silver, silver ETF, MCX silver]
+  Cash levels: [cash, cash position, net current assets, TREPS]
+  REITs & InvITs: [REIT, REITs, InvIT, InvITs]
+  Government securities: [G-Sec, G-Secs, government of India securities, government securities]
+  Foreign stocks: [foreign equity, international equity]
+  Fund returns compared: [point to point return, point-to-point return, 1 month return, returns compared]
+
+aliases:
+  L&T: LARSEN
+  Reliance: RELIANCE INDUSTRIES
+  Indus Towers: Indus Towers
+  Embassy: Embassy Office Parks
+  Amazon: Amazon.com
+  NSE: NATIONAL STOCK EXCHANGE
+  Jio Platforms: JIO PLATFORMS
+  Samsung: Samsung Electronics
+  HDFC Life: HDFC LIFE
+  ITC: ITC LTD
+  Nvidia: Nvidia
+  SK Hynix: SK Hynix
+  Knowledge Realty: Knowledge Realty Trust
+  Nexus: Nexus Select Trust
+  Mindspace: Mindspace Business Parks
+  Brookfield: Brookfield India
+
+disclaimer: >-
+  This video is for educational and informational purposes only. It describes what funds have
+  disclosed in their public monthly portfolios and is not investment advice or a recommendation
+  to buy, sell or hold any security or mutual fund. We are not registered with SEBI as an
+  investment adviser or research analyst. Please do your own research and consult a
+  SEBI-registered adviser before making investment decisions.
