@@ -180,7 +180,8 @@ def render(folder: Path) -> list[str]:
           "## Numbers not found in the fact sheet or the transcript",
           *(f"- {n}" for n in untraced or ["None: every number traces to the fact sheet or the transcript."]), "",
           "## Length limits",
-          f"- YouTube description: {len(desc)} / {YOUTUBE_DESCRIPTION_LIMIT} characters",
+          f"- YouTube description: {len(desc)} / {YOUTUBE_DESCRIPTION_LIMIT} characters"
+          + (" — OVER THE LIMIT: YouTube will refuse it; shorten the intro or takeaways" if len(desc) > YOUTUBE_DESCRIPTION_LIMIT else ""),
           f"- X posts over 280 characters: {', '.join(map(str, long_x)) or 'none'}", ""]
     (folder / "checks.md").write_text("\n".join(ck), encoding="utf-8")
 
