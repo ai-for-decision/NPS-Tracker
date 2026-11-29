@@ -1,0 +1,91 @@
+# Refresh the fund data on GitHub's servers instead of the Mac.
+# TRIAL FIRST: run it by hand (Actions tab -> "Refresh data" -> Run workflow) with "publish" left unticked.
+# It downloads the shared database, checks which fund websites answer GitHub's servers (nps doctor),
+# runs the normal daily update, and attaches the reports. Tick "publish" only once the trial looks right;
+# that replaces the shared database on the `data` branch. No schedule yet: add one after the trial.
+name: Refresh data
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the refreshed database to the data branch"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # only used when publish is ticked (pushes the data branch)
+
+concurrency:
+  group: refresh-data
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      TZ: Asia/Kolkata
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the app
+        run: uv sync --frozen
+
+      - name: Download the shared database
+        run: uv run nps data pull
+
+      - name: Which fund websites answer from GitHub?
+        id: doctor
+        run: |
+          set +e
+          uv run nps doctor > doctor.txt 2>&1
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+          cat doctor.txt
+          { echo "## Source check (nps doctor)"; echo '```'; cat doctor.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Daily update (same as `nps run daily` on the Mac)
+        id: daily
+        run: |
+          set +e
+          uv run nps run daily > daily.txt 2>&1
+          # "ok" or "partial" (some sources missing, e.g. fund houses that need hand-downloaded files) can be
+          # published; "failed" (the job crashed) never is.
+          status=$(grep -oE '^daily: (ok|partial|failed)' daily.txt | tail -1 | cut -d' ' -f2)
+          echo "status=${status:-failed}" >> "$GITHUB_OUTPUT"
+          cat daily.txt
+          { echo "## Daily update"; echo '```'; tail -n 60 daily.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Status after the update
+        run: |
+          uv run nps status | tee status.txt
+          { echo "## Status"; echo '```'; cat status.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: refresh-reports
+          path: |
+            doctor.txt
+            daily.txt
+            status.txt
+            reports/
+          if-no-files-found: ignore
+
+      - name: Publish the refreshed database
+        if: inputs.publish && (steps.daily.outputs.status == 'ok' || steps.daily.outputs.status == 'partial')
+        run: |
+          uv run nps data publish
+          echo "Published the refreshed database to the data branch." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Not published
+        if: inputs.publish && steps.daily.outputs.status == 'failed'
+        run: |
+          echo "The daily update failed, so the shared database was NOT replaced." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1

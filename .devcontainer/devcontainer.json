@@ -1,0 +1,23 @@
+{
+  // GitHub Codespaces / VS Code dev container for the NPS Tracker.
+  // Create: repo page on github.com -> Code -> Codespaces -> Create codespace on main.
+  // First start takes a few minutes (installs Python and Node, builds the web pages, downloads the shared database);
+  // after that the app starts by itself and opens on port 8000. See README section "Use it in the browser".
+  "name": "NPS Tracker",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "22" }
+  },
+  "hostRequirements": { "cpus": 2 },
+  "containerEnv": { "TZ": "Asia/Kolkata", "UV_LINK_MODE": "copy" },
+  "postCreateCommand": "bash scripts/codespace-setup.sh",
+  "postStartCommand": "bash scripts/codespace-start.sh",
+  "forwardPorts": [8000],
+  "portsAttributes": {
+    "8000": { "label": "NPS Tracker", "onAutoForward": "openBrowser" }
+  },
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md"] },
+    "vscode": { "extensions": ["ms-python.python"] }
+  }
+}

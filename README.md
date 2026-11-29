@@ -12,6 +12,25 @@ Everything runs on your own computer from public data; nothing is sent anywhere.
 
 ## 1. Run it — pick ONE way
 
+### 0. In your browser, nothing to install (GitHub Codespaces) — easiest
+
+1. Open **https://github.com/ai-for-decision/NPS-Tracker**, sign in, click the green **Code** button →
+   **Codespaces** tab → **Create codespace on main**.
+2. The first time takes about 5 minutes: it installs everything, builds the pages and downloads the shared
+   database. A browser tab with the app opens by itself (if not: **Ports** tab at the bottom → port 8000 → 🌐).
+3. Use it like on the Mac; **Content studio** is in the top menu.
+4. When you're done, close the tab. The codespace stops after 30 minutes idle; next time, open it from
+   **Code → Codespaces** (starts in under a minute, and fetches the newest data by itself).
+
+Cost: a personal GitHub account gets 120 free "core-hours" a month: about **60 hours** on the standard
+2-core machine. After that GitHub charges about $0.18 an hour. Delete codespaces you no longer need
+(Code → Codespaces → ⋯ → Delete); stopped ones still use a little of the free storage.
+
+Things to know:
+- The data in a codespace is the **shared copy** (see section 2): as fresh as the last `nps data publish`.
+- Content studio results are kept inside that codespace. Word-list edits too: to keep them for everyone,
+  commit them (Source Control panel on the left → message → Commit → Sync).
+
 ### A. On the Mac where it was built (already set up)
 
 ```bash
@@ -49,6 +68,24 @@ if it is missing, the script tells you where to get it.
 ---
 
 ## 2. Get data onto a new computer
+
+**Easiest: the shared copy on GitHub.** The repo's `data` branch holds the latest cleaned copy of the database
+(personal tables such as saved views and "My portfolio" are emptied; everything else is public fund data).
+
+| Who | Command | What it does |
+|---|---|---|
+| The Mac that fetches the data, once a month after the new disclosures load | `nps data publish` | Uploads a fresh copy (about 13 MB), replacing the old one. Needs the SSH push set up on that Mac |
+| Any other computer or codespace | `nps data pull` | Downloads the newest copy. Codespaces do this automatically |
+
+`nps data pull` refuses to replace a database it didn't download itself, so running it on the Mac by
+mistake can't overwrite the original.
+
+**Refreshing on GitHub instead of the Mac (trial).** On the repo page: **Actions** → **Refresh data** →
+**Run workflow**. Leave "publish" unticked the first time: it reports which fund websites answer GitHub's
+servers (summary on the run's page; full reports under *Artifacts*). Tick "publish" once that looks right.
+Fund houses that block automated downloads still need their files saved by hand (section 5b).
+
+**Other ways:**
 
 The code alone starts with an empty database. Two options:
 
@@ -89,6 +126,9 @@ cd nps-tracker            # now run it with section 1 (B or C)
 | `nps doctor` | Check that every source website is reachable |
 | `nps ingest` | Load files you saved into the inbox folder (see 5b) |
 | `nps checkpoint` | Make a portable backup (section 2) |
+| `nps data publish` | Share a cleaned copy of the database on GitHub, for codespaces and other computers (section 2) |
+| `nps data pull` | Download the newest shared copy (codespaces do this by themselves) |
+| `nps content make …` | Video content from a transcript, without the app (section 6) |
 | `nps sources` | Regenerate SOURCES.md |
 | `nps verify --month 2026-10` | Build a verification report you can check against the source files |
 

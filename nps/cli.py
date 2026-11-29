@@ -11,10 +11,12 @@ run_app = typer.Typer(no_args_is_help=True, help="Fetch data and recompute.")
 schedule_app = typer.Typer(no_args_is_help=True, help="Manage the OS scheduled job.")
 inbox_app = typer.Typer(no_args_is_help=True, help="Folder watcher for files saved by hand (~/NPS Inbox).")
 content_app = typer.Typer(no_args_is_help=True, help="Video content: chapters, titles, descriptions, social posts.")
+data_app = typer.Typer(no_args_is_help=True, help="Share the database through GitHub (the repo's `data` branch).")
 app.add_typer(run_app, name="run")
 app.add_typer(schedule_app, name="schedule")
 app.add_typer(inbox_app, name="inbox")
 app.add_typer(content_app, name="content")
+app.add_typer(data_app, name="data")
 console = Console()
 
 
@@ -566,3 +568,42 @@ def content_render(folder: str = typer.Argument(..., help="Output folder from `n
     for n in pipeline.render(Path(folder)):
         console.print(f"- {n}")
     console.print(f"Open {Path(folder) / 'START_HERE.md'}")
+
+
+@data_app.command("export")
+def data_export() -> None:
+    """Write a cleaned, compressed copy of the database to data/share/ (personal tables emptied)."""
+    from nps import datashare
+
+    m = datashare.export()
+    console.print(f"Wrote data/share/{m['file']}: {m['bytes'] / 1e6:.1f} MB, data as of {m['data_as_of']}, "
+                  f"{len(m['months'])} months of holdings")
+
+
+@data_app.command("publish")
+def data_publish(
+    remote: str = typer.Option("origin", help="Git remote to push to."),
+    push: bool = typer.Option(True, "--push/--no-push", help="Push now, or only prepare the commit and print the command."),
+) -> None:
+    """Export the database and replace the repo's `data` branch with it (no history kept there)."""
+    from nps import datashare
+
+    r = datashare.publish(remote, push)
+    console.print(f"Snapshot {r['bytes'] / 1e6:.1f} MB, data as of {r['data_as_of']}, commit {r['commit'][:10]}")
+    console.print("Pushed to the data branch." if r["pushed"] else f"Not pushed. To push:\n  {r['push_command']}")
+
+
+@data_app.command("pull")
+def data_pull(force: bool = typer.Option(False, "--force", help="Download even if this copy is already current.")) -> None:
+    """Download the newest shared database into data/nps.db (keeps the old one as a backup)."""
+    from nps import datashare
+
+    try:
+        r = datashare.pull(force=force)
+    except RuntimeError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1)
+    if r["updated"]:
+        console.print(f"Downloaded the shared database: data as of {r['data_as_of']}, exported {r['exported_at']}.")
+    else:
+        console.print(f"Database already current (data as of {r['data_as_of']}).")

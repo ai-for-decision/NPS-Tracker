@@ -159,3 +159,9 @@
 - **Results stay files** in `reports/content/<month>-<title>/` (no new tables): the CLI and the page read the same folders, and nothing in the DB changes.
 - **Longest name wins in mention matching** (e.g. "Bank of Baroda" is the stock, not the Baroda fund). Topics never block a name.
 
+## 2026-11-30: Shared data on a `data` branch; Codespaces; refresh trial on GitHub
+- **Data travels separately from code.** The database (80 MB, 12.5 MB compressed) is never committed to `main`: GitHub warns above 50 MB per file and every monthly copy would stay in history forever. A separate `data` branch holds one parentless commit, replaced on each publish. Alternatives: Git LFS (quota and billing per download), GitHub Releases (needs a token or the gh tool on the Mac), committing to main (repo grows ~80 MB a month).
+- **The shared copy is public** (the repo is public, operator's choice). Personal tables are emptied before export; the rest is derived from public fund disclosures. Raw source files are not shared.
+- **Pull never replaces an original.** A database without `.data_version` was not downloaded, so `nps data pull` refuses unless `--force`. This keeps the Mac's database the source of truth until the GitHub refresh is proven.
+- **CLAUDE.md section 3 says scrapers run on the operator's laptop** because cloud sandboxes couldn't reach the NPS sites. GitHub's runners are a different network, so this is tested, not assumed: a manual workflow reports reachability per source (`nps doctor`) and runs the normal daily job. Only after the operator reviews it does it publish or get a schedule. Sources that block GitHub stay on the Mac; fund houses that forbid automated downloads stay manual everywhere (rule 7).
+
