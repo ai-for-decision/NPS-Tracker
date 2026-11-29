@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -41,11 +40,21 @@ def _mentions_md(mentions: list[glossary.Mention], max_times: int = 4) -> str:
 
 def make(transcript_path: Path, month: date, category: str | None, schemes: list[str] | None,
          title: str, video_url: str, use_ai: bool, db=None) -> MakeResult:
+    return make_text(transcript_path.read_text(encoding="utf-8"), transcript_path.name, month, category, schemes,
+                     title or transcript_path.stem, video_url, use_ai, db)
+
+
+def make_text(text: str, source_name: str, month: date, category: str | None, schemes: list[str] | None,
+              title: str, video_url: str, use_ai: bool, db=None) -> MakeResult:
+    """Same as make(), from transcript text (what the Content studio page sends)."""
     from nps.db import get_db
 
     db = db or get_db()
     gl = glossary.Glossary.load()
-    segs = transcript.load(transcript_path)
+    segs = transcript.parse(text)
+    if not segs:
+        raise ValueError("No timed lines found. Paste the transcript with its timestamps (e.g. '1:05' lines), "
+                         "or upload an .srt / .vtt subtitle file.")
     duration = segs[-1].start + 5
     fixed, log = glossary.correct(segs, gl.corrections)
 
@@ -61,9 +70,12 @@ def make(transcript_path: Path, month: date, category: str | None, schemes: list
     sheet = [facts.fund_facts(db, f["scheme_key"], f["display_name"], month, named_ids) for f in chosen]
     facts_md = facts.to_markdown(sheet, missing_talked)
 
-    folder = CONTENT_DIR / f"{month:%Y-%m}-{_slug(title or transcript_path.stem)}"
+    folder = CONTENT_DIR / f"{month:%Y-%m}-{_slug(title or Path(source_name).stem)}"
     folder.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(transcript_path, folder / f"input_transcript{transcript_path.suffix or '.txt'}")
+    for stale in ("response.json", "result.json", "usage.json"):  # a re-run starts the AI step afresh
+        (folder / stale).unlink(missing_ok=True)
+    suffix = Path(source_name).suffix if Path(source_name).suffix in (".txt", ".srt", ".vtt", ".json") else ".txt"
+    (folder / f"input_transcript{suffix}").write_text(text, encoding="utf-8")
     timed = transcript.as_timed_text(fixed)
     (folder / "transcript_corrected.txt").write_text(timed + "\n", encoding="utf-8")
     (folder / "corrections.md").write_text(
@@ -77,14 +89,15 @@ def make(transcript_path: Path, month: date, category: str | None, schemes: list
             "length": fmt_time(duration), "funds discussed": ", ".join(f["display_name"] for f in chosen)}
     user_msg = generate.build_user_message(meta, facts_md, _mentions_md(mentions), timed)
     (folder / "prompt_for_claude.md").write_text(generate.prompt_file_text(user_msg), encoding="utf-8")
-    state = {"month": month.isoformat(), "duration_s": duration, "video_url": video_url, "title": title,
-             "mentions": [{"kind": m.entity.kind, "name": m.entity.name, "times": m.times} for m in mentions]}
-    (folder / "meta.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
-
     notes = [f"{len(log)} caption corrections", f"{len(mentions)} funds/stocks/topics found",
              f"fact sheet for {len(sheet)} fund(s)"]
     if missing_talked:
         notes.append("no data this month for: " + ", ".join(f["display_name"] for f in missing_talked))
+    state = {"month": month.isoformat(), "duration_s": duration, "video_url": video_url, "title": title,
+             "category": category, "source_name": source_name, "notes": notes,
+             "funds": [f["display_name"] for f in chosen], "missing_funds": [f["display_name"] for f in missing_talked],
+             "mentions": [{"kind": m.entity.kind, "name": m.entity.name, "times": m.times} for m in mentions]}
+    (folder / "meta.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
     if not use_ai or not generate.has_credentials():
         if use_ai:
             notes.append("no Claude API credentials found: paste prompt_for_claude.md into Claude, save the reply as response.json, then run render")
@@ -100,9 +113,7 @@ def make(transcript_path: Path, month: date, category: str | None, schemes: list
 def render(folder: Path) -> list[str]:
     """Build the ready-to-post files from response.json (from the API, or pasted from Claude)."""
     state = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
-    raw = (folder / "response.json").read_text(encoding="utf-8").strip()
-    raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw)  # tolerate a pasted reply wrapped in a code block
-    data = json.loads(raw)
+    data = parse_reply((folder / "response.json").read_text(encoding="utf-8"))
     gl = glossary.Glossary.load()
     month = date.fromisoformat(state["month"])
     link = state.get("video_url") or "[VIDEO_LINK]"
@@ -145,14 +156,15 @@ def render(folder: Path) -> list[str]:
     # --- Shorts / Reels --------------------------------------------------------------------------
     sh = ["# Shorts & Reels clips", "", "Cut each clip from the full recording between the two times.", ""]
     for i, s in enumerate(data.get("shorts", []), 1):
-        sh += [f"## {i}. {s['title']}  ({s['start']} – {s['end']})", f"- On-screen hook (English): **{s['hook_en']}**",
-               f"- On-screen hook (Hinglish): **{s['hook_hinglish']}**", f"- Caption: {s['caption']}", f"- Why it works: {s['why']}", ""]
+        g = lambda k: s.get(k, "")
+        sh += [f"## {i}. {g('title')}  ({g('start')} – {g('end')})", f"- On-screen hook (English): **{g('hook_en')}**",
+               f"- On-screen hook (Hinglish): **{g('hook_hinglish')}**", f"- Caption: {g('caption')}", f"- Why it works: {g('why')}", ""]
     (folder / "shorts.md").write_text("\n".join(sh), encoding="utf-8")
 
     # --- Social ----------------------------------------------------------------------------------
     x = [p.replace("[VIDEO_LINK]", link) for p in data.get("x_thread", [])]
     so = ["# Social posts", "", "## X thread", *(f"{i}/{len(x)}\n{p}\n" for i, p in enumerate(x, 1)),
-          "## Instagram carousel", *(f"**Slide {i}: {s['headline']}**\n{s['body']}\n" for i, s in enumerate(data.get("instagram_carousel", []), 1)),
+          "## Instagram carousel", *(f"**Slide {i}: {s.get('headline', '')}**\n{s.get('body', '')}\n" for i, s in enumerate(data.get("instagram_carousel", []), 1)),
           "## Instagram caption", data.get("instagram_caption", ""), "", "## Threads", data.get("threads_post", ""), "",
           "## LinkedIn", data.get("linkedin_post", "").replace("[VIDEO_LINK]", link), ""]
     (folder / "social.md").write_text("\n".join(so), encoding="utf-8")
@@ -165,7 +177,8 @@ def render(folder: Path) -> list[str]:
     co = ["# Compliance check", "", "Statements in the video that could read as advice or as a judgement of a named fund. "
           "Consider cutting or rewording them before publishing.", ""]
     for f in data.get("compliance_flags", []):
-        co += [f"## {f['time']}", f"- Said: \"{f['said']}\"", f"- Why it's a risk: {f['issue']}", f"- Neutral wording: {f['suggest']}", ""]
+        co += [f"## {f.get('time', '')}", f"- Said: \"{f.get('said', '')}\"", f"- Why it's a risk: {f.get('issue', '')}",
+               f"- Neutral wording: {f.get('suggest', '')}", ""]
     if not data.get("compliance_flags"):
         co.append("Nothing flagged.")
     (folder / "compliance.md").write_text("\n".join(co), encoding="utf-8")
@@ -185,6 +198,19 @@ def render(folder: Path) -> list[str]:
           f"- X posts over 280 characters: {', '.join(map(str, long_x)) or 'none'}", ""]
     (folder / "checks.md").write_text("\n".join(ck), encoding="utf-8")
 
+    result = {
+        "titles": data.get("titles", []), "thumbnail_text": data.get("thumbnail_text", []),
+        "description": desc, "description_limit": YOUTUBE_DESCRIPTION_LIMIT,
+        "chapters": [{"start": fmt_time(t), "title": title} for t, title in chapters],
+        "key_takeaways": data.get("key_takeaways", []), "shorts": data.get("shorts", []), "x_thread": x,
+        "instagram_carousel": data.get("instagram_carousel", []), "instagram_caption": data.get("instagram_caption", ""),
+        "threads_post": data.get("threads_post", ""), "linkedin_post": data.get("linkedin_post", "").replace("[VIDEO_LINK]", link),
+        "hashtags": data.get("hashtags", []), "on_screen_cards": cards, "compliance_flags": data.get("compliance_flags", []),
+        "checks": {"chapter_fixes": ch_notes, "untraced_numbers": untraced, "description_chars": len(desc),
+                   "x_posts_over_280": long_x},
+    }
+    (folder / "result.json").write_text(json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8")
+
     start = ["# Start here", "", f"Material for: {state.get('title') or folder.name}", "",
              "| File | What it is |", "|---|---|",
              "| youtube.md | Title options, thumbnail text, full description with chapters (paste into YouTube) |",
@@ -202,3 +228,76 @@ def render(folder: Path) -> list[str]:
     (folder / "START_HERE.md").write_text("\n".join(start) + "\n", encoding="utf-8")
     return [f"{len(chapters)} chapters ({len(ch_notes)} fixed)", f"{len(untraced)} number(s) to verify",
             f"{len(data.get('compliance_flags', []))} compliance flag(s)"]
+
+
+class ReplyError(ValueError):
+    """A pasted Claude reply that can't be used; the message says why in plain words."""
+
+
+_EXPECTED = ("titles", "chapters", "description_intro", "x_thread")
+
+
+def parse_reply(raw: str) -> dict:
+    """Read Claude's reply: plain JSON, JSON in a ```code block```, or JSON with a sentence before/after it."""
+    raw = raw.strip()
+    start, end = raw.find("{"), raw.rfind("}")
+    if start < 0:
+        raise ReplyError("That doesn't look like Claude's reply: no JSON found. Copy Claude's whole answer (it starts with {).")
+    if end <= start:
+        end = len(raw) - 1  # no closing brace: let the parser say where it stops
+    try:
+        data = json.loads(raw[start:end + 1])
+    except json.JSONDecodeError as e:
+        raise ReplyError(f"Claude's reply is cut off or not valid JSON (near character {e.pos}). "
+                         "Copy the whole answer again; if Claude stopped early, ask it to 'continue'.") from e
+    if not isinstance(data, dict) or not any(k in data for k in _EXPECTED):
+        raise ReplyError("That JSON isn't a reply to this prompt (no titles, chapters or posts in it).")
+    return data
+
+
+def save_reply(folder: Path, raw: str) -> list[str]:
+    """Check a pasted reply, store it as response.json and build the outputs."""
+    data = parse_reply(raw)
+    (folder / "response.json").write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
+    return render(folder)
+
+
+_ID = re.compile(r"^[0-9]{4}-[0-9]{2}-[a-z0-9-]{1,60}$")
+
+
+def run_folder(run_id: str) -> Path:
+    """The folder of one run, refusing anything that isn't a plain run id (no paths)."""
+    if not _ID.match(run_id) or not (CONTENT_DIR / run_id / "meta.json").exists():
+        raise FileNotFoundError(run_id)
+    return CONTENT_DIR / run_id
+
+
+def _read(folder: Path, name: str) -> str | None:
+    p = folder / name
+    return p.read_text(encoding="utf-8") if p.exists() else None
+
+
+def run_summary(folder: Path) -> dict:
+    state = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    return {"id": folder.name, "title": state.get("title") or folder.name, "month": state["month"],
+            "status": "ready" if (folder / "result.json").exists() else "waiting",
+            "updated": max(p.stat().st_mtime for p in folder.iterdir()), "funds": state.get("funds", [])}
+
+
+def list_runs() -> list[dict]:
+    if not CONTENT_DIR.exists():
+        return []
+    runs = [run_summary(f) for f in CONTENT_DIR.iterdir() if (f / "meta.json").exists() and _ID.match(f.name)]
+    return sorted(runs, key=lambda r: -r["updated"])
+
+
+def run_detail(folder: Path) -> dict:
+    state = json.loads((folder / "meta.json").read_text(encoding="utf-8"))
+    result = _read(folder, "result.json")
+    usage = _read(folder, "usage.json")
+    return {**run_summary(folder), "video_url": state.get("video_url", ""), "category": state.get("category"),
+            "duration": fmt_time(state["duration_s"]), "notes": state.get("notes", []),
+            "missing_funds": state.get("missing_funds", []), "mentions": state.get("mentions", []),
+            "facts_md": _read(folder, "facts.md"), "mentions_md": _read(folder, "mentions.md"),
+            "corrections_md": _read(folder, "corrections.md"), "prompt": _read(folder, "prompt_for_claude.md"),
+            "result": json.loads(result) if result else None, "usage": json.loads(usage) if usage else None}

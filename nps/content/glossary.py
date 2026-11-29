@@ -161,14 +161,22 @@ def find_mentions(segs: list[Segment], ents: list[Entity], gap_s: float = 90.0) 
         parts.append(s.text)
         pos += len(s.text) + 1
     full = " ".join(parts)
-    out = []
-    for e in ents:
-        hits = set()
+    # All matches first, then the longest name wins: "Bank of Baroda" (a stock) is not also a mention of the
+    # "Baroda" fund, and "Jio Financial Services" is not also "Jio Platforms". Topics never block names.
+    spans = []  # (start, end, entity index)
+    for i, e in enumerate(ents):
         for a in e.aliases:
-            if not a:
-                continue
-            for m in _word_re(a).finditer(full):
-                hits.add(starts[bisect.bisect_right(offsets, m.start()) - 1])
+            if a:
+                spans += [(m.start(), m.end(), i) for m in _word_re(a).finditer(full)]
+    named = [s for s in spans if ents[s[2]].kind != "topic"]
+    hits_by: dict[int, set[float]] = {}
+    for s, end, i in spans:
+        if ents[i].kind != "topic" and any(s2 <= s and end <= e2 and (e2 - s2) > (end - s) and j != i for s2, e2, j in named):
+            continue
+        hits_by.setdefault(i, set()).add(starts[bisect.bisect_right(offsets, s) - 1])
+    out = []
+    for i, e in enumerate(ents):
+        hits = hits_by.get(i)
         if not hits:
             continue
         times, last = [], None

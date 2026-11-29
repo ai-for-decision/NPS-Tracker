@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/analytics", label: "Overlap & metrics" },
   { href: "/company", label: "Company holders" },
   { href: "/portfolio", label: "My portfolio" },
+  { href: "/content", label: "Content studio" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

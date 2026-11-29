@@ -133,28 +133,47 @@ showing wrong numbers.
 
 ---
 
-## 6. If you need to work on it without Claude
+## 6. Video content: the Content studio
+
+Turns a review video's transcript into YouTube chapters, titles and description, Shorts / Reels clips (English and
+Hinglish hooks), an X thread, an Instagram carousel, Threads and LinkedIn posts, on-screen cards and a compliance check.
+Numbers come from your fund data, never from the speech.
+
+1. `nps serve`, then click **Content studio** in the top menu (or open http://127.0.0.1:8000/content).
+2. **New video** → paste the transcript (YouTube: *…more* → *Show transcript*, select all, copy) or upload an
+   `.srt` / `.vtt` file. To try it first, click **Try the October example**.
+3. Pick the fund category and the data month, give it a title, add the YouTube link, click **Make content**.
+4. **Claude step:** click *Copy prompt*, paste it into a new chat at claude.ai, copy Claude's reply, paste it back,
+   click *Build outputs*. (With a Claude API key on this computer this step happens by itself.)
+5. Every output has a **Copy** button and a character count against the platform's limit. Read the **Checks** and
+   **Compliance** tabs before posting.
+
+If captions get a name wrong (e.g. "Canada" for Canara), add a line in **Word list** and click Make content again.
+Results are kept in `reports/content/` on this computer. The same thing works from the terminal:
+`nps content make transcript.txt --month 2026-10 --category Small` and `nps content render <folder>`.
+
+---
+
+## 7. If you need to work on it without Claude
 
 | | |
 |---|---|
 | Languages | Python 3.12 (data, API) · TypeScript / Next.js (web pages) |
 | Run the tests | `uv run pytest` (Python) · `cd web && npm run e2e` (browser tests) |
 | Database | One SQLite file: `data/nps.db`. Schema changes go through `db/migrations` (Alembic) |
-| Layout | `nps/sources` fetch · `nps/parsers` read files · `nps/normalise` checks · `nps/compute` numbers · `nps/api` server · `web/` pages |
+| Layout | `nps/sources` fetch · `nps/parsers` read files · `nps/normalise` checks · `nps/compute` numbers · `nps/api` server · `nps/content` video content · `web/` pages |
 | Rules every number follows | `docs/requirements_v0.1.md`, `DECISIONS.md` |
 
 ---
 
-## 7. Keeping a copy on GitHub
+## 8. Keeping a copy on GitHub
 
-The repository has no remote yet. To add one (private recommended):
-
-1. On github.com: **New repository** → name it (e.g. `nps-tracker`) → **Private** → create, **without** a README.
-2. In this folder:
+The code is at **https://github.com/ai-for-decision/NPS-Tracker** (public). This Mac signs in with an SSH key, so
+sending new work is just:
 
 ```bash
-git remote add origin https://github.com/<your-user>/nps-tracker.git
-git push -u origin --all
+git push
 ```
 
-The `data/` folder (database and downloaded files) is deliberately **not** pushed; use `nps checkpoint` for that.
+The `data/` folder (database and downloaded files) and `reports/` are deliberately **not** pushed; use
+`nps checkpoint` for those.

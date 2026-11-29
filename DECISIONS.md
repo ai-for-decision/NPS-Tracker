@@ -152,3 +152,10 @@
 - **Mentions are plain whole-word matching** of DB names + glossary aliases, no AI, so the "jump to" index is repeatable and each hit can be checked. Single-word short names only when distinctive (not a dictionary word, not shared by two companies).
 - **No API key needed:** without credentials the same request is written to a file to paste into claude.ai; `render` treats a pasted reply exactly like an API reply.
 - **Compliance flags** (opinions about named funds) are listed with neutral rewording; the operator decides. The channel describes what funds did, it does not advise.
+
+## 2026-11-30: Content studio lives in the tracker app (operator: "local first, then GitHub")
+- **Choice:** a page in the existing app (`nps serve`), not a separate site or a hosted service. It needs the local fund database, works offline except for the Claude step, costs nothing, and goes to GitHub with the code. Hosting for a team is the M6 work (server, logins, API key), later.
+- **Claude step stays copy-paste by default:** no API key on this Mac; the page shows the same steps a person would follow. With credentials it calls the API directly.
+- **Results stay files** in `reports/content/<month>-<title>/` (no new tables): the CLI and the page read the same folders, and nothing in the DB changes.
+- **Longest name wins in mention matching** (e.g. "Bank of Baroda" is the stock, not the Baroda fund). Topics never block a name.
+

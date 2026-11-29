@@ -244,3 +244,19 @@ def test_render_warns_when_description_cannot_fit(tmp_path):
 def test_slug():
     assert pipeline._slug("Multi Asset — October 2026!") == "multi-asset-october-2026"
     assert pipeline._slug("!!!") == "video"
+
+
+def test_longest_name_wins_so_a_stock_is_not_also_a_fund_mention():
+    gl = Glossary(corrections={}, topics={"Cash levels": ["cash"]}, aliases={}, disclaimer="")
+    funds = [{"scheme_key": "MFBARODA:Small", "display_name": "Baroda BNP Paribas Small Cap Fund", "short_name": "Baroda BNP Paribas"},
+             {"scheme_key": "MFNIPPON:Small", "display_name": "Nippon India Small Cap Fund", "short_name": "Nippon India"}]
+    ins = [{"instrument_id": 1, "name": "BANK OF BARODA"}, {"instrument_id": 2, "name": "JIO FINANCIAL SERVICES LTD."},
+           {"instrument_id": 3, "name": "JIO PLATFORMS LIMITED"}]
+    ents = glossary.build_entities(funds, ins, gl)
+    segs = [Segment(40, "Nippon India bought Bank of Baroda"), Segment(80, "and exited Jio Financial Services, kept cash"),
+            Segment(200, "Baroda BNP Paribas added Jio Platforms")]
+    found = {m.entity.name: m.times for m in glossary.find_mentions(segs, ents)}
+    assert found["Baroda BNP Paribas Small Cap Fund"] == [200]   # not at 40 ("Bank of Baroda")
+    assert found["BANK OF BARODA"] == [40]
+    assert found["JIO FINANCIAL SERVICES LTD."] == [80] and found["JIO PLATFORMS LIMITED"] == [200]
+    assert found["Cash levels"] == [80]
