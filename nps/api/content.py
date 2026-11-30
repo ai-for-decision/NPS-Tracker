@@ -22,6 +22,27 @@ CATEGORY_LABELS = {"Multi": "Multi asset", "Small": "Small cap", "Mid": "Mid cap
                    "LM": "Large & mid cap", "Focused": "Focused", "Innovation": "Innovation"}
 
 
+def category_options(db: DB) -> list[dict]:
+    """Fund categories with the months that have loaded portfolios (newest first) and how many funds each."""
+    t = db.t
+    with db.engine.connect() as c:
+        rows = c.execute(
+            sa.select(t.scheme.c.category, t.scheme_month.c.month, sa.func.count().label("n"))
+            .join(t.scheme_month, t.scheme_month.c.scheme_key == t.scheme.c.scheme_key)
+            .where(t.scheme.c.category.is_not(None))
+            .group_by(t.scheme.c.category, t.scheme_month.c.month)).all()
+    cats: dict[str, dict] = {}
+    for x in rows:
+        m = x.month if isinstance(x.month, date) else date.fromisoformat(str(x.month))
+        c = cats.setdefault(x.category, {"code": x.category, "label": CATEGORY_LABELS.get(x.category, x.category), "months": {}})
+        c["months"][m.isoformat()] = x.n
+    out = []
+    for code in [k for k in CATEGORY_LABELS if k in cats] + sorted(k for k in cats if k not in CATEGORY_LABELS):
+        c = cats[code]
+        out.append({**c, "months": [{"month": m, "funds": n} for m, n in sorted(c["months"].items(), reverse=True)]})
+    return out
+
+
 class NewRun(BaseModel):
     transcript: str = Field(min_length=1, max_length=2_000_000)
     source_name: str = "transcript.txt"
@@ -52,23 +73,7 @@ def router(db_dep) -> APIRouter:
     @r.get("/options")
     def options(db: DB = Depends(db_dep)):
         """Categories and months that have fund data, so the form only offers choices that will work."""
-        t = db.t
-        with db.engine.connect() as c:
-            rows = c.execute(
-                sa.select(t.scheme.c.category, t.scheme_month.c.month, sa.func.count().label("n"))
-                .join(t.scheme_month, t.scheme_month.c.scheme_key == t.scheme.c.scheme_key)
-                .where(t.scheme.c.category.is_not(None))
-                .group_by(t.scheme.c.category, t.scheme_month.c.month)).all()
-        cats: dict[str, dict] = {}
-        for x in rows:
-            m = x.month if isinstance(x.month, date) else date.fromisoformat(str(x.month))
-            c = cats.setdefault(x.category, {"code": x.category, "label": CATEGORY_LABELS.get(x.category, x.category), "months": {}})
-            c["months"][m.isoformat()] = x.n
-        out = []
-        for code in [k for k in CATEGORY_LABELS if k in cats] + sorted(k for k in cats if k not in CATEGORY_LABELS):
-            c = cats[code]
-            out.append({**c, "months": [{"month": m, "funds": n} for m, n in sorted(c["months"].items(), reverse=True)]})
-        return {"categories": out, "ai_ready": generate.has_credentials(), "model": generate.MODEL,
+        return {"categories": category_options(db), "ai_ready": generate.has_credentials(), "model": generate.MODEL,
                 "sample_available": SAMPLE.exists()}
 
     @r.get("/sample")

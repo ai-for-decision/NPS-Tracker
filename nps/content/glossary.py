@@ -151,6 +151,23 @@ class Mention:
     hits: int = 0        # caption lines that mention it
 
 
+def match_spans(text: str, ents: list[Entity]) -> list[tuple[int, int, int]]:
+    """Every (start, end, entity index) where an entity is named in `text`, after the longest-name rule:
+    all matches first, then a name inside a longer name of another entity is dropped ("Bank of Baroda" (a stock)
+    is not also a mention of the "Baroda" fund, and "Jio Financial Services" is not also "Jio Platforms").
+    Topics never block names. Used by the video pipeline and by the live annotator, so both agree."""
+    spans = []
+    for i, e in enumerate(ents):
+        for a in e.aliases:
+            if a:
+                spans += [(m.start(), m.end(), i) for m in _word_re(a).finditer(text)]
+    named = [s for s in spans if ents[s[2]].kind != "topic"]
+    return sorted(
+        (s, end, i) for s, end, i in spans
+        if ents[i].kind == "topic"
+        or not any(s2 <= s and end <= e2 and (e2 - s2) > (end - s) and j != i for s2, e2, j in named))
+
+
 def find_mentions(segs: list[Segment], ents: list[Entity], gap_s: float = 90.0) -> list[Mention]:
     """Where each entity is mentioned. Matches across segment boundaries (captions split names).
     Mentions closer than gap_s to the previous one count as the same stretch of talk."""
@@ -161,18 +178,8 @@ def find_mentions(segs: list[Segment], ents: list[Entity], gap_s: float = 90.0) 
         parts.append(s.text)
         pos += len(s.text) + 1
     full = " ".join(parts)
-    # All matches first, then the longest name wins: "Bank of Baroda" (a stock) is not also a mention of the
-    # "Baroda" fund, and "Jio Financial Services" is not also "Jio Platforms". Topics never block names.
-    spans = []  # (start, end, entity index)
-    for i, e in enumerate(ents):
-        for a in e.aliases:
-            if a:
-                spans += [(m.start(), m.end(), i) for m in _word_re(a).finditer(full)]
-    named = [s for s in spans if ents[s[2]].kind != "topic"]
     hits_by: dict[int, set[float]] = {}
-    for s, end, i in spans:
-        if ents[i].kind != "topic" and any(s2 <= s and end <= e2 and (e2 - s2) > (end - s) and j != i for s2, e2, j in named):
-            continue
+    for s, _end, i in match_spans(full, ents):
         hits_by.setdefault(i, set()).add(starts[bisect.bisect_right(offsets, s) - 1])
     out = []
     for i, e in enumerate(ents):
