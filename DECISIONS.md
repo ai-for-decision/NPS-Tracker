@@ -174,3 +174,11 @@
 - **Card numbers are re-read from the database when posts are made**, not taken from the session file: the log keeps what was shown live, but an edited or stale log can't put numbers on a card (differences are reported).
 - **Fonts bundled** (Inter, SIL Open Font License) so cards look the same on the Mac and in the cloud and the ₹ sign always renders.
 - **Routine at 08:42 IST, not 09:00:** scheduled runs at the top of the hour queue behind everyone else's; 08:42 has drafts ready by 9.
+
+## 2026-11-30: Twelve post styles, one layout, numbers never hand-drawn
+- **Styles change materials, not content:** every style draws the same layout and order of information, so choosing a look can never change what a post says, and the morning drafts' text fits any of them.
+- **Numbers always in Inter (tabular digits), also in Pencil, Marker and Watercolour:** handwritten digits read as approximate and are easy to misread (1/7, 3/8); these are exact disclosure figures. The hand-drawn feel goes on frames, labels, badges and backgrounds. Alternative (handwriting everywhere) rejected for that reason.
+- **WCAG AA contrast (4.5 : 1) for every text colour, tested per style**, and status always in words: cards are read on phones in sunlight and by colour-blind viewers.
+- **Decoration only in text-free strips** (under the header, side margins): sparkle, confetti and lights never sit under text.
+- **Festive style uses a marigold garland, string lights and confetti**, no religious symbols, so it fits Diwali, New Year or any celebration.
+- **Default style in `content/post_style.yaml`** (a file in the repo, not the database): the cloud routine reads it from `main`, and a change is visible in git history.

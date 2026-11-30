@@ -260,6 +260,21 @@ It writes `content/posts/<session>/` with the images and `prompt_for_claude.md`.
 reply as `posts.md` in that folder, then run `nps annotate check content/posts/<session>` to list any number that is not
 from your data.
 
+### Choose the look of the post images (12 styles)
+
+Open **Content studio → Post styles** (http://127.0.0.1:8000/content/styles). Twelve designs, all showing the same
+numbers: Midnight, Newsprint, Pencil sketch, Marker board, Watercolour, Pop colour, Glass gradient, Risograph, Neon night,
+Sparkle, Festive and Confetti. For any session you can:
+
+- **Preview** every card in a style (← → keys move between cards) and see the same card in all other styles side by side;
+- **Download** one card, or all cards as a **.zip**, as **JPG** (smaller) or **PNG** (sharpest), 1080 × 1350 each;
+- click **Use for drafts** to make it the style the 9am routine uses (saved in `content/post_style.yaml`: commit and push
+  it, e.g. `git add content/post_style.yaml && git commit -m "Post style" && git push`).
+
+From a terminal: `nps annotate styles` lists them, `nps annotate styles --use neon` sets the default, and
+`nps annotate posts <session> --style festive --format jpg` makes one session in one style. Examples of every style:
+[docs/post-styles](docs/post-styles/README.md).
+
 The channel name on the images is set in `nps/config.py` (`CHANNEL_NAME`). The disclaimer on the last image is the one in
 `content/glossary.yaml`.
 
