@@ -118,3 +118,13 @@ test("sector card covers all your money and matches the API", async ({ page, req
   await expect(page.getByTestId("sector-mix")).toContainText("Nifty FMCG");
   expect(errors).toEqual([]);
 });
+
+test("'Try an example' still works when the scheme list loads slowly (regression: click before load emptied the form)", async ({ page, errors }) => {
+  await page.route("**/api/holdings/schemes", async (r) => { await new Promise((f) => setTimeout(f, 1500)); await r.continue(); });
+  await page.goto("/portfolio");
+  await expect(page.getByRole("button", { name: "Try an example" })).toBeDisabled();
+  await page.getByRole("button", { name: "Try an example" }).click();
+  await expect(page.getByTestId("lt-results")).toBeVisible();
+  await expect(page.getByText("₹10.00 L").first()).toBeVisible();
+  expect(errors).toEqual([]);
+});

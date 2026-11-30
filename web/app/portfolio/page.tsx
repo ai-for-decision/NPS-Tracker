@@ -132,7 +132,10 @@ export default function PortfolioPage() {
           </div>
           <div className="flex flex-wrap gap-2 mt-3 items-center">
             <button className="btn" onClick={() => setItems((xs) => [...xs, { scheme: "", amount: "" }])}>+ Add scheme</button>
-            <button className="btn" onClick={() => { setItems(EXAMPLE.filter((e) => opts.some((o) => o.scheme_key === e.scheme))); setName(""); }}>Try an example</button>
+            {/* Disabled until the scheme list has loaded: the example is filtered to loaded schemes, so a click before
+                that would silently empty the form (seen as a flaky e2e failure). Never leave zero input rows. */}
+            <button className="btn" disabled={!opts.length} title={opts.length ? undefined : "Loading schemes…"}
+              onClick={() => { const ex = EXAMPLE.filter((e) => opts.some((o) => o.scheme_key === e.scheme)); setItems(ex.length ? ex : [{ scheme: "", amount: "" }]); setName(""); }}>Try an example</button>
             <label className="ml-auto text-[13px] text-muted flex items-center gap-1.5">Months
               <select aria-label="Months shown" value={months} onChange={(e) => setMonths(e.target.value)} className="input">{["3", "6", "12"].map((n) => <option key={n}>{n}</option>)}</select>
             </label>
