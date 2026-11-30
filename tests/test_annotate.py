@@ -14,6 +14,9 @@ from PIL import Image
 
 from nps import config, raw_store
 from nps.api.app import create_app
+import io
+import zipfile
+
 from nps.content import annotate, cards, glossary, posts
 from nps.content.transcript import Segment
 from nps.db import DB
@@ -319,3 +322,67 @@ def test_committed_session_logs_are_valid():
     for f in files:
         assert annotate.SESSION_ID.match(f.stem), f.name
         annotate.load_session(f)
+
+
+# --- styles on the website and the CLI --------------------------------------------------------------------------
+
+@pytest.fixture
+def style_file(tmp_path, monkeypatch):
+    f = tmp_path / "post_style.yaml"
+    monkeypatch.setattr(posts, "STYLE_FILE", f)
+    return f
+
+
+def test_posts_in_a_chosen_style_and_jpg(client, db, style_file):
+    res = posts.make_posts(_saved_session(client, TALK), db=db, style="neon", fmt="jpg")
+    assert [p.suffix for p in res.images] == [".jpg"] * 6
+    with Image.open(res.images[2]) as im:
+        assert im.size == (1080, 1350) and im.format == "JPEG"
+    meta = json.loads((res.folder / "cards.json").read_text())
+    assert meta["style"] == "neon" and meta["format"] == "jpg" and meta["slides"][1]["file"] == "03-reliance-industries-ltd.jpg"
+    again = posts.make_posts(_saved_session(client, TALK), db=db)  # default style, png: old jpgs removed
+    assert not list(again.folder.glob("*.jpg")) or again.folder != res.folder
+    with pytest.raises(KeyError):
+        posts.make_posts(_saved_session(client, TALK), db=db, style="nope")
+
+
+def test_default_style_file(style_file):
+    assert posts.default_style() == "midnight"  # no file yet
+    posts.set_default_style("watercolour")
+    assert posts.default_style() == "watercolour" and "default_style: watercolour" in style_file.read_text()
+    style_file.write_text("default_style: comic-sans\n")
+    assert posts.default_style() == "midnight"  # unknown value: safe default, never a crash
+    with pytest.raises(KeyError):
+        posts.set_default_style("comic-sans")
+
+
+def test_styles_api_lists_and_sets_the_default(client, style_file):
+    r = client.get("/api/annotate/styles").json()
+    assert r["default"] == "midnight" and len(r["styles"]) == 12
+    assert {"id", "name", "description", "best_for", "swatches", "fonts"} <= set(r["styles"][0])
+    assert client.put("/api/annotate/styles/default", json={"style": "nope"}).status_code == 404
+    assert client.put("/api/annotate/styles/default", json={"style": "pop"}).json() == {"default": "pop"}
+    assert client.get("/api/annotate/styles").json()["default"] == "pop"
+    assert client.put("/api/annotate/styles/default", content='{"style": "pop"}', headers={"Content-Type": "text/plain"}).status_code == 422
+
+
+def test_render_and_export_a_session_in_any_style(client, db, style_file):
+    sid = _saved_session(client, TALK).stem
+    sl = client.get(f"/api/annotate/sessions/{sid}/slides").json()
+    assert [p["kind"] for p in sl["pages"]] == ["title", "fund", "holding", "fund", "holding", "closing"]
+    r = client.get(f"/api/annotate/sessions/{sid}/render/festive/3.jpg", params={"w": 270})
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    with Image.open(io.BytesIO(r.content)) as im:
+        assert im.size == (270, 338)
+    r = client.get(f"/api/annotate/sessions/{sid}/render/pencil/1.png", params={"w": 1080})
+    with Image.open(io.BytesIO(r.content)) as im:
+        assert im.size == (1080, 1350) and im.format == "PNG"
+    for bad in (f"/api/annotate/sessions/{sid}/render/pencil/7.png", f"/api/annotate/sessions/{sid}/render/nope/1.png",
+                f"/api/annotate/sessions/{sid}/render/pencil/1.gif", f"/api/annotate/sessions/{sid}/render/pencil/1.png?w=999",
+                "/api/annotate/sessions/not-a-session/slides"):
+        assert client.get(bad).status_code == 404, bad
+    z = client.get(f"/api/annotate/sessions/{sid}/export/riso.zip", params={"format": "jpg"})
+    assert z.status_code == 200 and "attachment" in z.headers["content-disposition"]
+    names = zipfile.ZipFile(io.BytesIO(z.content)).namelist()
+    assert names == ["01-title.jpg", "02-quant-multi-asset-allocation-fund.jpg", "03-reliance-industries-ltd.jpg",
+                     "04-baroda-bnp-paribas-multi-asset-fund.jpg", "05-bank-of-baroda.jpg", "06-closing.jpg"]

@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 
 from nps import config
-from nps.content import annotate, cards, checks, glossary
+from nps.content import annotate, card_themes, cards, checks, glossary
 from nps.content.transcript import Segment, fmt_time
 
 MAX_ENTITY_SLIDES = 18  # Instagram carousels take up to 20 images: title + 18 + closing
@@ -209,7 +209,34 @@ def build_prompt(session: dict, facts_md: str, slides: list[dict], images: list[
     ])
 
 
-def make_posts(session_path: Path, db=None, out_root: Path | None = None) -> PostsResult:
+@dataclass
+class Plan:
+    """What the cards of one session say, independent of their style."""
+    session: dict
+    month: date
+    category: str | None
+    funds_named: list[str]
+    slides: list[dict]   # pages 2..N-1; each has page, kind, entity, label and the card data it draws
+    notes: list[str]
+    named: list[_Named]
+
+    @property
+    def pages(self) -> int:
+        return len(self.slides) + 2
+
+    def files(self, ext: str = "png") -> list[str]:
+        return ([f"01-title.{ext}"] + [f"{s['page']:02d}-{s['label']}.{ext}" for s in self.slides]
+                + [f"{self.pages:02d}-closing.{ext}"])
+
+    def describe(self) -> list[dict]:
+        """Page list for the website: page number, what is on it."""
+        out = [{"page": 1, "kind": "title", "entity": self.session["title"]}]
+        out += [{"page": s["page"], "kind": s["kind"], "entity": s["entity"],
+                 "status": (s.get("primary") or {}).get("status")} for s in self.slides]
+        return out + [{"page": self.pages, "kind": "closing", "entity": "Disclaimer"}]
+
+
+def plan_posts(session_path: Path, db=None) -> Plan:
     from nps.db import get_db
 
     db = db or get_db()
@@ -246,41 +273,106 @@ def make_posts(session_path: Path, db=None, out_root: Path | None = None) -> Pos
         slides, dropped = _choose(slides)
         notes.append(f"{len(slides) + len(dropped)} funds/holdings have numbers; Instagram allows 20 images, so every "
                      f"fund and the holdings with the biggest ₹ moves got a card. No card: {', '.join(dropped)}.")
+    for k, sl in enumerate(slides, start=2):
+        sl["page"] = k
+        sl["label"] = annotate.slug(sl["entity"])[:40]
+    funds_named = [n.name for n in named if n.kind == "fund" and not idx.cards[n.i].get("no_data")]
+    return Plan(session, month, category, funds_named, slides, notes, named)
 
+
+def render_page(plan: Plan, page: int, style: str | None = None):
+    """One card image (PIL) of the plan, in a style. page is 1-based."""
+    th = card_themes.get(style or default_style())
+    month_iso = plan.month.isoformat()
+    if page == 1:
+        return cards.title_card(plan.session["title"], month_iso, plan.category, plan.funds_named, 1, plan.pages, th)
+    if page == plan.pages:
+        return cards.closing_card(glossary.Glossary.load().disclaimer, month_iso, plan.category, page, plan.pages, th)
+    if not 1 < page < plan.pages:
+        raise IndexError(page)
+    s = plan.slides[page - 2]
+    if s["kind"] == "fund":
+        return cards.fund_card(s["card"], plan.category, page, plan.pages, th)
+    return cards.move_card(s["primary"], s["others"], month_iso, plan.category, page, plan.pages, th)
+
+
+IMAGE_FORMATS = {"png": ("PNG", {"optimize": True}), "jpg": ("JPEG", {"quality": 92, "optimize": True, "subsampling": 0})}
+
+
+def save_image(im, path: Path, fmt: str = "png") -> Path:
+    kind, opts = IMAGE_FORMATS[fmt]
+    im.convert("RGB").save(path, kind, **opts)
+    return path
+
+
+def make_posts(session_path: Path, db=None, out_root: Path | None = None, style: str | None = None,
+               fmt: str = "png") -> PostsResult:
+    style = style or default_style()
+    card_themes.get(style)  # unknown style: fail before writing anything
+    if fmt not in IMAGE_FORMATS:
+        raise ValueError(f"format must be one of {', '.join(IMAGE_FORMATS)}")
+    plan = plan_posts(session_path, db)
+    session = plan.session
     folder = (out_root or config.POSTS_DIR) / session["id"]
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob("*.png"):
+    for old in [*folder.glob("*.png"), *folder.glob("*.jpg")]:
         old.unlink()
-    pages = len(slides) + 2
-    month_iso = month.isoformat()
-    images: list[Path] = []
-
-    def save(im, page: int, label: str) -> Path:
-        p = folder / f"{page:02d}-{label}.png"
-        im.save(p, "PNG", optimize=True)
-        images.append(p)
-        return p
-
-    funds_named = [n.name for n in named if n.kind == "fund" and not idx.cards[n.i].get("no_data")]
-    save(cards.title_card(session["title"], month_iso, category, funds_named, 1, pages), 1, "title")
-    for k, s in enumerate(slides, start=2):
-        s["page"] = k
-        if s["kind"] == "fund":
-            im = cards.fund_card(s["card"], category, k, pages)
-        else:
-            im = cards.move_card(s["primary"], s["others"], month_iso, category, k, pages)
-        s["file"] = save(im, k, annotate.slug(s["entity"])[:40]).name
-    disclaimer = glossary.Glossary.load().disclaimer
-    save(cards.closing_card(disclaimer, month_iso, category, pages, pages), pages, "closing")
-
-    facts_md = _facts_md(slides, month)
+    images = [save_image(render_page(plan, k, style), folder / name, fmt) for k, name in enumerate(plan.files(fmt), start=1)]
+    for sl in plan.slides:
+        sl["file"] = plan.files(fmt)[sl["page"] - 1]
+    facts_md = _facts_md(plan.slides, plan.month)
     (folder / "facts.md").write_text(facts_md + "\n", encoding="utf-8")
     (folder / "cards.json").write_text(json.dumps(
-        {"session_id": session["id"], "title": session["title"], "month": session["month"], "category": category,
-         "images": [p.name for p in images], "slides": slides, "notes": notes}, indent=1, ensure_ascii=False) + "\n",
-        encoding="utf-8")
-    (folder / "prompt_for_claude.md").write_text(build_prompt(session, facts_md, slides, images, named) + "\n", encoding="utf-8")
-    return PostsResult(folder, images, notes)
+        {"session_id": session["id"], "title": session["title"], "month": session["month"], "category": plan.category,
+         "style": style, "format": fmt, "images": [p.name for p in images], "slides": plan.slides, "notes": plan.notes},
+        indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    (folder / "prompt_for_claude.md").write_text(build_prompt(session, facts_md, plan.slides, images, plan.named) + "\n",
+                                                 encoding="utf-8")
+    return PostsResult(folder, images, plan.notes)
+
+
+def style_examples(session_path: Path, out: Path, db=None) -> list[Path]:
+    """docs/post-styles/<style>.jpg: the title, a fund, a holding and the closing card side by side, per style."""
+    from PIL import Image
+
+    plan = plan_posts(session_path, db)
+    fund = next((s["page"] for s in plan.slides if s["kind"] == "fund"), 2)
+    holding = next((s["page"] for s in plan.slides if s["kind"] == "holding" and s["primary"]["status"] in ("NEW", "ADD")),
+                   next((s["page"] for s in plan.slides if s["kind"] == "holding"), 3))
+    pages = [1, fund, holding, plan.pages]
+    out.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for sid in card_themes.THEMES:
+        sheet = Image.new("RGB", (4 * 540 + 3 * 12, 675), "#FFFFFF")
+        for k, p in enumerate(pages):
+            sheet.paste(render_page(plan, p, sid).resize((540, 675), Image.Resampling.LANCZOS), (k * 552, 0))
+        path = out / f"{sid}.jpg"
+        sheet.save(path, "JPEG", quality=84, optimize=True, progressive=True)
+        paths.append(path)
+    return paths
+
+
+STYLE_FILE = config.ROOT / "content" / "post_style.yaml"
+
+
+def default_style() -> str:
+    """The style the morning routine and `nps annotate posts` use unless told otherwise (content/post_style.yaml)."""
+    import yaml
+
+    try:
+        data = yaml.safe_load(STYLE_FILE.read_text(encoding="utf-8")) or {}
+        sid = str(data.get("default_style", "")).strip()
+    except (OSError, ValueError, AttributeError):
+        sid = ""
+    return sid if sid in card_themes.THEMES else card_themes.DEFAULT_THEME
+
+
+def set_default_style(style_id: str) -> None:
+    card_themes.get(style_id)
+    STYLE_FILE.write_text(
+        "# Style of the post card images made by `nps annotate posts` and the morning routine.\n"
+        "# Choose one in the app (Content studio > Post styles) or write one of: " + ", ".join(card_themes.THEMES) + "\n"
+        f"default_style: {style_id}\n", encoding="utf-8")
 
 
 def _section(md: str, heading: str) -> str:
