@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 import sqlalchemy as sa
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -31,6 +32,19 @@ def _d(x) -> date | None:
     return None if x is None else (x if isinstance(x, date) else date.fromisoformat(str(x)))
 
 
+class _PathCORS(CORSMiddleware):
+    """CORS headers for one URL prefix only; every other path behaves as if there were no CORS at all."""
+
+    def __init__(self, app, prefix: str, **kw):
+        super().__init__(app, **kw)
+        self._inner, self._prefix = app, prefix
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and not scope["path"].startswith(self._prefix):
+            return await self._inner(scope, receive, send)
+        return await super().__call__(scope, receive, send)
+
+
 def create_app(db_factory=db_dep) -> FastAPI:
     app = FastAPI(title="NPS Tracker API", docs_url="/api/docs", openapi_url="/api/openapi.json")
     from nps.api.holdings import router as holdings_router
@@ -45,6 +59,13 @@ def create_app(db_factory=db_dep) -> FastAPI:
     from nps.api.content import router as content_router
 
     app.include_router(content_router(db_factory))
+    from nps.api.annotate import ALLOWED_ORIGINS
+    from nps.api.annotate import router as annotate_router
+
+    app.include_router(annotate_router(db_factory))
+    # The live annotator runs inside RupeeVest / NSE pages: only those sites, and only /api/annotate.
+    app.add_middleware(_PathCORS, prefix="/api/annotate/", allow_origins=list(ALLOWED_ORIGINS),
+                       allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
     @app.get("/api/meta")
     def meta(db: DB = Depends(db_factory)):

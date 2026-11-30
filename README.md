@@ -129,6 +129,7 @@ cd nps-tracker            # now run it with section 1 (B or C)
 | `nps data publish` | Share a cleaned copy of the database on GitHub, for codespaces and other computers (section 2) |
 | `nps data pull` | Download the newest shared copy (codespaces do this by themselves) |
 | `nps content make …` | Video content from a transcript, without the app (section 6) |
+| `nps annotate publish` | Send your live-annotator sessions to GitHub for the morning post drafts (section 7) |
 | `nps sources` | Regenerate SOURCES.md |
 | `nps verify --month 2026-10` | Build a verification report you can check against the source files |
 
@@ -194,7 +195,83 @@ Results are kept in `reports/content/` on this computer. The same thing works fr
 
 ---
 
-## 7. If you need to work on it without Claude
+## 7. Live annotator: highlight what you're talking about on RupeeVest / NSE
+
+While you record and talk over a RupeeVest or NSE page, a small panel in the browser listens to what you say.
+When you name a fund or a stock, it **highlights that name on the page** and shows a **card with the exact numbers**
+from your own database (% of the fund before → now, ₹ crore bought or sold, change in units, status). Everything you
+say is kept as a **session log**; every morning a Claude routine turns new sessions into **draft posts** (Instagram
+carousel with your own branded images, Threads post, YouTube chapters) and puts each in a **GitHub issue** for you to
+review. Nothing is ever posted for you.
+
+**For now you type (or paste) what you said**: real speech recognition plugs in later (see "Speech" below).
+
+### Try it in 3 steps
+
+1. **Install the browser script (once).** Install the **Tampermonkey** extension (Chrome, Edge, Firefox or Safari:
+   https://www.tampermonkey.net). Open `annotator/nps-annotator.user.js` from this repository on GitHub, click **Raw**,
+   and Tampermonkey offers to install it: click **Install**. (Or: Tampermonkey icon → *Create a new script* → paste the
+   whole file → *File → Save*.) In Chrome, also turn on **Allow user scripts** for Tampermonkey if Chrome asks
+   (Extensions → Tampermonkey → Details).
+2. **Start the app:** `nps serve` (it must keep running while you record).
+3. **Open any RupeeVest page** (for example a multi-asset fund's portfolio page). A dark panel appears bottom-left.
+   Pick **Data month** and **Category**, then:
+   - **Demo first:** choose *Speech source → Demo: October sample video*, speed 30×, click **Start session**. It replays
+     the October multi-asset video's captions; names that are on the page light up and cards appear bottom-right.
+     Click **Stop & save** when it says "Demo finished".
+   - **For real:** choose *Type / paste what you said*, click **Start session** when you start recording, type or
+     paste each sentence and press Enter. Click **Stop & save** at the end.
+
+The app must run **on the same computer as the browser** (the Mac or Docker on it). A codespace won't work for this:
+the browser script can only reach your own computer.
+
+The first time Tampermonkey asks whether the script may connect to `127.0.0.1` (your own computer): choose
+**Always allow**. If the panel says *Not connected*, `nps serve` isn't running.
+
+What the script does **not** do: it never clicks, scrolls to other pages, fills in or submits anything, and never sends
+anything to RupeeVest or NSE. It only marks names in the text you are looking at, and talks only to your own computer.
+
+### Where sessions go
+
+Each session is saved as one file in `content/sessions/` (named by date, time and title, e.g.
+`2026-11-30-1015-multi-asset-october.json`). To get them to GitHub so the morning routine sees them:
+
+```bash
+nps annotate publish
+```
+
+(This commits the new session files and pushes them. The same by hand: `git add content/sessions`, `git commit -m "Sessions"`,
+`git push`.) `nps annotate sessions` lists them and shows which already have posts.
+
+### Every morning at 9: post drafts as GitHub issues
+
+A Claude routine runs daily around 9:00 India time, even when your Mac is off. For each new session it makes the card
+images, writes the Instagram caption, the Threads post and YouTube chapters, checks every number against the database,
+and opens **one GitHub issue per session** titled "Posts: <session title>", with the images shown inside the issue and any
+statements flagged that could read as advice. The exact instructions are in `content/routines/morning-posts.md`.
+
+You can make the same drafts yourself on the Mac:
+
+```bash
+nps annotate posts content/sessions/<session file>.json
+```
+
+It writes `content/posts/<session>/` with the images and `prompt_for_claude.md`. Paste the prompt into Claude, save the
+reply as `posts.md` in that folder, then run `nps annotate check content/posts/<session>` to list any number that is not
+from your data.
+
+The channel name on the images is set in `nps/config.py` (`CHANNEL_NAME`). The disclaimer on the last image is the one in
+`content/glossary.yaml`.
+
+### Speech (later)
+
+Speech recognition is a placeholder for now. A real recogniser (for example Whisper or Vosk, running on your own computer)
+plugs in as one more "speech source" in the browser script: the comment at the end of `annotator/nps-annotator.user.js`
+says exactly where. Matching, highlighting, cards and session logs stay the same.
+
+---
+
+## 8. If you need to work on it without Claude
 
 | | |
 |---|---|
@@ -206,7 +283,7 @@ Results are kept in `reports/content/` on this computer. The same thing works fr
 
 ---
 
-## 8. Keeping a copy on GitHub
+## 9. Keeping a copy on GitHub
 
 The code is at **https://github.com/ai-for-decision/NPS-Tracker** (public). This Mac signs in with an SSH key, so
 sending new work is just:

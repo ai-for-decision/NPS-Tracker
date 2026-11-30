@@ -29,3 +29,10 @@ USER_AGENT = (
 
 # Inbox: portfolio files saved here by hand (for sites that block automated access) are picked up automatically.
 INBOX_DIR = Path(os.environ.get("NPS_INBOX", Path.home() / "NPS Inbox"))
+
+# Video channel: shown on the branded post cards (nps annotate posts). Change it here when the name is final.
+CHANNEL_NAME = "Actionable Insights for Financial Intelligence"
+
+# Live annotator: session logs and the post drafts made from them (both committed to the repo).
+SESSIONS_DIR = ROOT / "content" / "sessions"
+POSTS_DIR = ROOT / "content" / "posts"
