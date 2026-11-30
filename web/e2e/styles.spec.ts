@@ -40,3 +40,37 @@ test.describe("post styles", () => {
     await page.request.put("/api/annotate/styles/default", { data: { style: before } });
   });
 });
+
+// Card editor and brand kit: read-only (nothing is saved).
+test.describe("card editor", () => {
+  test("edits preview live, numbers are refused, and nothing is saved until Save", async ({ page }) => {
+    await page.goto("/content/styles");
+    await page.getByRole("button", { name: "✎ Edit cards" }).click();
+    const ed = page.getByRole("dialog", { name: "Edit cards" });
+    await expect(ed.getByRole("navigation", { name: "Cards in this post" })).toBeVisible();
+    await expect(ed.getByText("🔒 Locked: from the fund disclosures")).toHaveCount(0);  // title card has no numbers
+    const title = ed.getByLabel("Title", { exact: true });
+    await title.fill("Up 12.5% this month");
+    await expect(ed.getByRole("alert")).toContainText("12.5%");
+    await expect(ed.getByRole("button", { name: "Save edits" })).toBeEnabled();
+    await title.fill("Multi-asset funds in October");
+    await expect(ed.getByRole("alert")).toHaveCount(0);
+    const preview = ed.getByRole("img", { name: /Preview of the selected card/ });
+    await expect.poll(() => preview.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth), { timeout: 30_000 }).toBe(540);
+    await ed.getByRole("navigation", { name: "Cards in this post" }).getByRole("button").nth(1).click();
+    await expect(ed.getByText("🔒 Locked: from the fund disclosures")).toBeVisible();
+    await ed.getByRole("button", { name: "Undo changes" }).click();
+    await expect(ed.getByRole("button", { name: "Save edits" })).toBeDisabled();
+    await ed.getByRole("button", { name: "Close the editor" }).click();
+    await expect(page.getByRole("dialog", { name: "Edit cards" })).toHaveCount(0);
+  });
+
+  test("sizes change the previews and the brand kit opens", async ({ page }) => {
+    await page.goto("/content/styles?size=story");
+    const first = page.getByRole("button", { name: "Preview the Midnight style" }).locator("img").first();
+    await expect.poll(() => first.evaluate((i: HTMLImageElement) => i.complete && i.naturalHeight), { timeout: 30_000 }).toBe(480);
+    await page.getByRole("button", { name: "Edit brand kit" }).click();
+    await expect(page.getByLabel("Brand kit").getByPlaceholder("@yourchannel")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save brand kit" })).toBeDisabled();
+  });
+});

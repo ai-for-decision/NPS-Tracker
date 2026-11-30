@@ -36,8 +36,9 @@ GitHub repository `ai-for-decision/NPS-Tracker`. Write in plain English.
    - skip it if a branch `posts/<id>` already exists on GitHub (`git ls-remote --heads origin posts/<id>` prints a line):
      its drafts were made on an earlier morning and are waiting for the operator.
 5. **For each new session**, in a fresh branch from `main`: `git checkout -b posts/<id> origin/main`, then:
-   1. `uv run nps annotate posts content/sessions/<id>.json` (it uses the style chosen in `content/post_style.yaml`;
-      do not pass `--style`). It writes `content/posts/<id>/`: the card images
+   1. `uv run nps annotate posts content/sessions/<id>.json`. It applies, by itself, the style and size chosen in
+      `content/post_style.yaml`, the operator's card edits in `content/edits/<id>.json` and the brand kit in
+      `content/brand.yaml`; do not pass `--style` or `--size`, and never edit those files. It writes `content/posts/<id>/`: the card images
       (`01-title.png` … `NN-closing.png`), `facts.md`, `cards.json` and `prompt_for_claude.md`. Note any lines it prints.
    2. Read `content/posts/<id>/prompt_for_claude.md` and do exactly what it asks: write
       `content/posts/<id>/posts.md` in the shape it gives. Follow its rules strictly (numbers only from FACTS,
@@ -54,8 +55,8 @@ GitHub repository `ai-for-decision/NPS-Tracker`. Write in plain English.
       - Title: `Posts: <session title>` (the `title` field of the session JSON).
       - Body, in this order:
         1. One line: "Draft posts from live session `<id>` (data month <Month YYYY>). Nothing has been posted. Review, edit, then post by hand."
-        2. **Style**: the style name from `cards.json` and a note that other styles can be downloaded from the app's
-           Content studio → Post styles page.
+        2. **Style**: the style and size from `cards.json`, whether the operator's edits were applied (`edited`), and a
+           note that other styles and sizes can be downloaded from the app's Content studio → Post styles page.
         3. **Checks**: "All checks passed" or the problems from `checks.md`, plus any notes `nps annotate posts` printed
            (funds with no data, cards left out, cards that changed since the session).
         4. **Compliance flags**: the list from posts.md, or "None".

@@ -129,7 +129,7 @@ cd nps-tracker            # now run it with section 1 (B or C)
 | `nps data publish` | Share a cleaned copy of the database on GitHub, for codespaces and other computers (section 2) |
 | `nps data pull` | Download the newest shared copy (codespaces do this by themselves) |
 | `nps content make …` | Video content from a transcript, without the app (section 6) |
-| `nps annotate publish` | Send your live-annotator sessions to GitHub for the morning post drafts (section 7) |
+| `nps annotate publish` | Send your live-annotator sessions, card edits, brand kit and chosen style to GitHub for the morning post drafts (section 7) |
 | `nps sources` | Regenerate SOURCES.md |
 | `nps verify --month 2026-10` | Build a verification report you can check against the source files |
 
@@ -271,11 +271,33 @@ Sparkle, Festive and Confetti. For any session you can:
 - click **Use for drafts** to make it the style the 9am routine uses (saved in `content/post_style.yaml`: commit and push
   it, e.g. `git add content/post_style.yaml && git commit -m "Post style" && git push`).
 
-From a terminal: `nps annotate styles` lists them, `nps annotate styles --use neon` sets the default, and
-`nps annotate posts <session> --style festive --format jpg` makes one session in one style. Examples of every style:
+**Edit the cards** (✎ *Edit cards* on the same page, or *Edit this card* in the preview):
+
+- the words on the first card (title, subtitle, the "Swipe" line) and on the closing card;
+- which cards are in the post and their order (↑ ↓ to move, ✕ to remove, *+ Add* for names left out);
+- a tidier name on a card ("Jio Platforms" instead of "JIO PLATFORMS LIMITED"): it must share a word with the
+  disclosed name, so the numbers always stay with the right company;
+- for a stock: which fund's numbers are the headline, and which other funds are listed (up to 3).
+
+The preview on the right redraws as you type. **Numbers can't be edited** (🔒): % of the fund, ₹ bought / sold, change
+in units, status and assets always come from the disclosures, and a number typed into a title must already be one of
+the card numbers. Edits are saved per session in `content/edits/`.
+
+**Brand kit** (top of the page): channel name, your @handle (shown on every card and as "Follow @…" at the end), an
+accent colour (used in every style, lightened or darkened a little where needed so text stays readable) and a logo
+(PNG with a transparent background works best). Saved in `content/brand.yaml` and `content/brand/logo.png`.
+
+**Sizes:** *Feed 4:5* (1080 × 1350, Instagram and Threads posts), *Square 1:1* (1080 × 1080, a compact layout with
+fewer rows) and *Story 9:16* (1080 × 1920: the same card with space above and below for Instagram's own buttons).
+
+`nps annotate publish` sends sessions, edits, brand kit and chosen style to GitHub together, so the morning drafts
+match what you see.
+
+From a terminal: `nps annotate styles` lists them, `nps annotate styles --use neon --size story` sets the default, and
+`nps annotate posts <session> --style festive --size square --format jpg` makes one session in one style and size. Examples of every style:
 [docs/post-styles](docs/post-styles/README.md).
 
-The channel name on the images is set in `nps/config.py` (`CHANNEL_NAME`). The disclaimer on the last image is the one in
+The channel name, handle, accent colour and logo come from the brand kit (above). The disclaimer on the last image is the one in
 `content/glossary.yaml`.
 
 ### Speech (later)

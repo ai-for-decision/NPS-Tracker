@@ -182,3 +182,9 @@
 - **Decoration only in text-free strips** (under the header, side margins): sparkle, confetti and lights never sit under text.
 - **Festive style uses a marigold garland, string lights and confetti**, no religious symbols, so it fits Diwali, New Year or any celebration.
 - **Default style in `content/post_style.yaml`** (a file in the repo, not the database): the cloud routine reads it from `main`, and a change is visible in git history.
+
+## 2026-11-30: Card editor edits words and choices, never numbers; brand accent adapted per style
+- **Editable:** words on the title and closing cards, which cards and their order, display names, which funds a holding's card shows. **Not editable:** every number, the status, which fund holds what, the source line and the disclaimer. Reason: one typo or a "rounded for effect" figure would go out under the channel's name; the channel is not SEBI-registered and every figure must trace to a disclosure (CLAUDE.md rule 2). The edits file has no field for a number, typed numbers must already be card numbers, and a display name must share a word with the disclosed name.
+- **Edits live in `content/edits/<session>.json`, separate from the session log and the generated folder,** so regenerating never loses them and the 9am routine applies the same edits (they reach GitHub with `nps annotate publish`).
+- **Brand accent: same hue, adjusted lightness per style** to keep 4.5 : 1 contrast. Alternative (use it only where it already passes) left a typical brand red out of 10 of 12 styles.
+- **Square uses a compact layout; Story reuses the portrait card with free space above and below** (Instagram covers roughly the top and bottom 250 px with its own buttons), rather than three separate designs per style.
