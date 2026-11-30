@@ -361,7 +361,7 @@ def test_styles_api_lists_and_sets_the_default(client, style_file):
     assert r["default"] == "midnight" and len(r["styles"]) == 12
     assert {"id", "name", "description", "best_for", "swatches", "fonts"} <= set(r["styles"][0])
     assert client.put("/api/annotate/styles/default", json={"style": "nope"}).status_code == 404
-    assert client.put("/api/annotate/styles/default", json={"style": "pop"}).json() == {"default": "pop"}
+    assert client.put("/api/annotate/styles/default", json={"style": "pop"}).json() == {"default": "pop", "default_size": "portrait"}
     assert client.get("/api/annotate/styles").json()["default"] == "pop"
     assert client.put("/api/annotate/styles/default", content='{"style": "pop"}', headers={"Content-Type": "text/plain"}).status_code == 422
 

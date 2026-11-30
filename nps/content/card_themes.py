@@ -58,6 +58,18 @@ def mix(a: str, b: str, t: float) -> str:
     return "#" + "".join(f"{round(x[i] + (y[i] - x[i]) * t):02X}" for i in range(3))
 
 
+def readable(colour: str, bg: str, ratio: float = 4.5) -> str:
+    """The same hue, lightened (on dark backgrounds) or darkened (on light ones) just enough to reach `ratio`."""
+    if contrast(colour, bg) >= ratio:
+        return colour
+    target = "#FFFFFF" if luminance(bg) < 0.18 else "#000000"
+    for k in range(1, 21):
+        c = mix(colour, target, k / 20)
+        if contrast(c, bg) >= ratio:
+            return c
+    return target
+
+
 def seeded(*parts) -> random.Random:
     return random.Random(zlib.crc32(":".join(str(p) for p in parts).encode("utf-8")))
 
@@ -134,14 +146,42 @@ def draw_text(im: Image.Image, xy, s: str, face: Face, size: int, fill) -> float
     return x - x0
 
 
-# Text never sits on decoration: these strips are free of text on every slide (the band between the header rule
-# and the first label, and the side margins). Sparkles, confetti and lights go only here.
-FREE_ZONES = [(0, 104, W, 132), (0, 104, 56, H - 126), (W - 56, 104, W, H - 126)]
+@dataclass(frozen=True)
+class Geo:
+    """Canvas size and where the card's content block sits on it. Portrait is the design size; a story keeps the
+    same block with free space above and below (Instagram's own buttons cover those areas); square uses a shorter,
+    compact block."""
+    name: str
+    label: str
+    w: int
+    h: int
+    oy: int   # top of the content block
+    hb: int   # height of the content block
+
+    @property
+    def compact(self) -> bool:
+        return self.hb < 1300
+
+    def zones(self) -> list[tuple[float, float, float, float]]:
+        """Strips free of text on every card (under the header rule, the side margins, and for a story the space
+        above and below the block). Sparkles, confetti and lights go only here."""
+        o, b = self.oy, self.oy + self.hb
+        z = [(0, o + 104, self.w, o + 132), (0, o + 104, 56, b - 126), (self.w - 56, o + 104, self.w, b - 126)]
+        if o > 40:
+            z += [(0, 0, self.w, o - 20), (0, b + 20, self.w, self.h)]
+        return z
 
 
-def zone_point(rng: random.Random) -> tuple[float, float]:
-    areas = [(x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in FREE_ZONES]
-    x0, y0, x1, y1 = rng.choices(FREE_ZONES, weights=areas)[0]
+SIZES = {"portrait": Geo("portrait", "Portrait 4:5 (feed)", 1080, 1350, 0, 1350),
+         "square": Geo("square", "Square 1:1", 1080, 1080, 0, 1080),
+         "story": Geo("story", "Story / Reel 9:16", 1080, 1920, 285, 1350)}
+PORTRAIT = SIZES["portrait"]
+
+
+def zone_point(rng: random.Random, g: Geo = PORTRAIT) -> tuple[float, float]:
+    zones = g.zones()
+    areas = [(x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in zones]
+    x0, y0, x1, y1 = rng.choices(zones, weights=areas)[0]
     return rng.uniform(x0, x1), rng.uniform(y0, y1)
 
 
@@ -301,14 +341,14 @@ def halftone(im: Image.Image, box, colour: str, spacing=12, r=2.6, angle=15, off
     return multiply(im, layer)
 
 
-def gradient(stops: list[list[str]]) -> Image.Image:
+def gradient(stops: list[list[str]], size: tuple[int, int] = (W, H)) -> Image.Image:
     """Smooth mesh gradient from a small grid of colours."""
     rows, cols = len(stops), len(stops[0])
     small = Image.new("RGB", (cols, rows))
     for j, row in enumerate(stops):
         for i, c in enumerate(row):
             small.putpixel((i, j), rgb(c))
-    return small.resize((W, H), Image.Resampling.BICUBIC)
+    return small.resize(size, Image.Resampling.BICUBIC)
 
 
 # --- themes ----------------------------------------------------------------------------------------------------
@@ -349,11 +389,11 @@ class Theme:
         return [p.bg, p.panel, p.accent, p.ink]
 
     # surfaces
-    def background(self, im: Image.Image, pal: Palette, rng: random.Random, kind: str) -> Image.Image:
+    def background(self, im: Image.Image, pal: Palette, rng: random.Random, kind: str, g: Geo = PORTRAIT) -> Image.Image:
         return im
 
-    def accent_mark(self, im: Image.Image, pal: Palette, rng) -> Image.Image:
-        ImageDraw.Draw(im).rectangle([0, 0, W, 10], fill=pal.accent)
+    def accent_mark(self, im: Image.Image, pal: Palette, rng, g: Geo = PORTRAIT) -> Image.Image:
+        ImageDraw.Draw(im).rectangle([0, 0, g.w, 10], fill=pal.accent)
         return im
 
     def panel(self, im: Image.Image, box, pal: Palette, rng) -> Image.Image:
@@ -372,6 +412,10 @@ class Theme:
                                                      fill=self.badge_fill.get(status, DEEP["HOLD"]))
         draw_text(im, (x + size // 2, y + (h - size) // 2 - int(size * 0.12)), word, self.label, size, self.badge_text)
         return im, x + w
+
+    def label_fx(self, im: Image.Image, box, rng) -> Image.Image:
+        """Hook to decorate the title card's top label (Marker draws a highlighter swipe)."""
+        return im
 
     def headline_fx(self, im: Image.Image, xy, s: str, size: int, pal: Palette, rng) -> Image.Image:
         """Draw a headline line (hook for styles that add a shadow or highlight)."""
@@ -409,13 +453,13 @@ class Newsprint(Theme):
                   panel="#ECE5D5", panel_ink="#1C1A17", panel_muted="#5C554A")
     radius = 0
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         return im
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, W, 12], fill=pal.ink)
-        d.rectangle([0, 16, W, 18], fill=pal.ink)
+        d.rectangle([0, 0, g.w, 12], fill=pal.ink)
+        d.rectangle([0, 16, g.w, 18], fill=pal.ink)
         return im
 
     def panel(self, im, box, pal, rng):
@@ -452,14 +496,14 @@ class Pencil(Theme):
     pal = Palette(bg="#F5F3EE", ink="#2B2B2B", muted="#595959", accent="#2B2B2B", line="#2B2B2B",
                   panel="#ECEAE4", panel_ink="#2B2B2B", panel_muted="#545454")
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         d = ImageDraw.Draw(im, "RGBA")
-        for y in range(150, H - 130, 54):  # faint sketchbook lines
-            d.line([0, y, W, y], fill=(120, 140, 170, 22), width=1)
+        for y in range(150 % 54, g.h, 54):  # faint sketchbook lines
+            d.line([0, y, g.w, y], fill=(120, 140, 170, 22), width=1)
         return im
 
-    def accent_mark(self, im, pal, rng):
-        rough_line(im, (40, 26), (W - 40, 22), rng, width=4, fill=(*self.graphite, 150), jitter=2.5, passes=3)
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
+        rough_line(im, (40, 26), (g.w - 40, 22), rng, width=4, fill=(*self.graphite, 150), jitter=2.5, passes=3)
         return im
 
     def panel(self, im, box, pal, rng):
@@ -509,7 +553,7 @@ class Marker(Theme):
     def swatches(self):
         return ["#FBFBF7", "#161616", "#FFE14D", "#8EF0A8", "#FF9C9C"]
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         return im
 
     def panel(self, im, box, pal, rng):
@@ -533,10 +577,9 @@ class Marker(Theme):
         draw_text(im, xy, s, self.head, size, pal.ink)
         return im
 
-    def background(self, im, pal, rng, kind):
-        if kind == "title":
-            im = highlighter(im, (60, 222, 520, 262), "#FFE14D", rng)
-        return im
+    def label_fx(self, im, box, rng):
+        x0, y0, x1, y1 = box
+        return highlighter(im, (x0 - 12, y0 - 8, x1 + 14, y1 + 8), "#FFE14D", rng)
 
     def finish(self, im, rng):
         return grain(im.convert("RGB"), rng.randint(0, 9), amp=4)
@@ -553,12 +596,12 @@ class Watercolour(Theme):
                   panel="#DCE8F0", panel_ink="#2D2A26", panel_muted="#4F4A44")
     washes = ["#9CC5E3", "#F2B48C", "#B6D7A8", "#E8B4C8", "#F3D27A"]
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         im = wash(im, (-160, -180, 420, 260), "#F6C9A8", rng, layers=10, alpha=14, spread=0.2)
-        im = wash(im, (W - 380, H - 420, W + 180, H + 120), "#BFD8B8", rng, layers=10, alpha=14, spread=0.2)
+        im = wash(im, (g.w - 380, g.h - 420, g.w + 180, g.h + 120), "#BFD8B8", rng, layers=10, alpha=14, spread=0.2)
         return im
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         return im
 
     def panel(self, im, box, pal, rng):
@@ -612,18 +655,18 @@ class Pop(Theme):
     def sample_tones(self):
         return [("move", s) for s in DEEP] + [("title", None), ("fund", None), ("closing", None)]
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         d = ImageDraw.Draw(im, "RGBA")
         r = 260
-        cx, cy = W + r - 50, 560 + rng.randint(-120, 120)  # peeks into the right margin only
+        cx, cy = g.w + r - 50, g.oy + g.hb * 0.42 + rng.randint(-120, 120)  # peeks into the right margin only
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgba(pal.ink, 40), outline=rgba(pal.ink, 255), width=5)
         for _ in range(3):
-            x, y = rng.uniform(12, 44), rng.uniform(300, H - 300)
+            x, y = rng.uniform(12, 44), rng.uniform(g.oy + 300, g.oy + g.hb - 300)
             d.ellipse([x - 7, y - 7, x + 7, y + 7], fill=rgba(pal.ink, 255))
         return im
 
-    def accent_mark(self, im, pal, rng):
-        ImageDraw.Draw(im).rectangle([0, 0, W, 14], fill=pal.ink)
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
+        ImageDraw.Draw(im).rectangle([0, 0, g.w, 14], fill=pal.ink)
         return im
 
     def panel(self, im, box, pal, rng):
@@ -647,21 +690,21 @@ class Glass(Theme):
     pal = Palette(bg="#2A1B5E", ink="#FFFFFF", muted="#D6D9F2", accent="#8BE9FD", line="#FFFFFF",
                   panel="#3D3A78", panel_ink="#FFFFFF", panel_muted="#DCDFF5")
 
-    def background(self, im, pal, rng, kind):
-        g = gradient([["#160F3A", "#2A1B5E", "#1B1450"], ["#2B1766", "#1A2A63", "#123B5C"], ["#1E1350", "#0F3550", "#0B3B47"]])
-        orbs = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
+        grad = gradient([["#160F3A", "#2A1B5E", "#1B1450"], ["#2B1766", "#1A2A63", "#123B5C"], ["#1E1350", "#0F3550", "#0B3B47"]], im.size)
+        orbs = Image.new("RGBA", im.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(orbs)
         for c, (cx, cy, r) in zip(["#7B5CFF", "#00B8C9", "#FF5FA2"],
-                                  [(rng.randint(700, 1000), rng.randint(80, 300), 320), (rng.randint(0, 300), rng.randint(800, 1150), 360),
-                                   (rng.randint(400, 800), rng.randint(500, 800), 200)]):
+                                  [(rng.randint(700, 1000), rng.randint(80, 300), 320), (rng.randint(0, 300), g.h - rng.randint(200, 550), 360),
+                                   (rng.randint(400, 800), g.h // 2 + rng.randint(-170, 130), 200)]):
             d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgba(c, 70))
         orbs = orbs.filter(ImageFilter.GaussianBlur(110))
-        out = g.convert("RGBA")
+        out = grad.convert("RGBA")
         out.alpha_composite(orbs)
         return out.convert("RGB")
 
-    def accent_mark(self, im, pal, rng):
-        bar = gradient([["#8BE9FD", "#B794F6", "#FF8AC3"]]).resize((W, 8))
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
+        bar = gradient([["#8BE9FD", "#B794F6", "#FF8AC3"]], (g.w, 8))
         im.paste(bar, (0, 0))
         return im
 
@@ -692,19 +735,19 @@ class Riso(Theme):
     badge_fill = {"NEW": "#1F5FAD", "ADD": "#1F5FAD", "REENTRY": "#1F5FAD", "TRIM": "#C2185B", "EXIT": "#C2185B",
                   "HOLD": "#5A6078", "NA": "#5A6078"}
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         layer = Image.new("RGBA", im.size, (0, 0, 0, 0))
         d = ImageDraw.Draw(layer)
         r = 240
-        cx, cy = -r + 52, 620 + rng.randint(-150, 150)  # peeks into the left margin only
+        cx, cy = -r + 52, g.oy + g.hb * 0.46 + rng.randint(-150, 150)  # peeks into the left margin only
         d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgba(self.pink, 255))
         im = multiply(im, layer)
-        im = halftone(im, (W - 54, 140, W, H - 130), mix(self.blue, "#FFFFFF", 0.3), spacing=14, r=3.2, offset=(5, 3))
-        return halftone(im, (0, 104, W, 132), mix(self.pink, "#FFFFFF", 0.35), spacing=12, r=2.6)
+        im = halftone(im, (g.w - 54, g.oy + 140, g.w, g.oy + g.hb - 130), mix(self.blue, "#FFFFFF", 0.3), spacing=14, r=3.2, offset=(5, 3))
+        return halftone(im, (0, g.oy + 104, g.w, g.oy + 132), mix(self.pink, "#FFFFFF", 0.35), spacing=12, r=2.6)
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, W, 10], fill=self.pink)
+        d.rectangle([0, 0, g.w, 10], fill=self.pink)
         return im
 
     def panel(self, im, box, pal, rng):
@@ -761,18 +804,19 @@ class Neon(Theme):
     def swatches(self):
         return ["#08080F", "#00F0FF", "#FF2FD6", "#39FF88", "#FFB52E"]
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         light = Image.new("RGB", im.size, "black")
         d = ImageDraw.Draw(light)
-        for x in range(0, W, 90):  # faint perspective grid at the bottom, like a synthwave floor
-            d.line([W / 2 + (x - W / 2) * 0.25, H - 330, x, H], fill=(40, 10, 60), width=2)
-        for k, y in enumerate([H - 330, H - 300, H - 255, H - 195, H - 120]):
-            d.line([0, y, W, y], fill=(40, 10, 60), width=2)
+        top = g.h - 330 if not g.oy else g.oy + g.hb + 24  # a story keeps its floor below the footer
+        for x in range(0, g.w, 90):  # faint perspective grid at the bottom, like a synthwave floor
+            d.line([g.w / 2 + (x - g.w / 2) * 0.25, top, x, g.h], fill=(40, 10, 60), width=2)
+        for y in (top, top + 30, top + 75, top + 135, top + 210):
+            d.line([0, y, g.w, y], fill=(40, 10, 60), width=2)
         return screen(im, light)
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         light = Image.new("RGB", im.size, "black")
-        ImageDraw.Draw(light).line([60, 14, W - 60, 14], fill=rgb("#FF2FD6"), width=4)
+        ImageDraw.Draw(light).line([60, 14, g.w - 60, 14], fill=rgb("#FF2FD6"), width=4)
         return glow(im, light, 10)
 
     def panel(self, im, box, pal, rng):
@@ -821,14 +865,14 @@ class Sparkle(Theme):
     def swatches(self):
         return ["#160C24", "#22143A", "#F5C451", "#FFF3C4", "#FFFFFF"]
 
-    def background(self, im, pal, rng, kind):
-        g = gradient([["#1E0F33", "#160C24", "#0F0A1E"], ["#160C24", "#120A20", "#1C0E2E"], ["#0E081A", "#160C24", "#22103A"]])
-        im = g
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
+        grad = gradient([["#1E0F33", "#160C24", "#0F0A1E"], ["#160C24", "#120A20", "#1C0E2E"], ["#0E081A", "#160C24", "#22103A"]], im.size)
+        im = grad
         light = Image.new("RGB", im.size, "black")
         d = ImageDraw.Draw(light)
         for _ in range(700):  # glitter: bright in the free strips, a faint dust elsewhere
             bright = rng.random() < 0.55
-            x, y = zone_point(rng) if bright else (rng.uniform(0, W), rng.uniform(0, H))
+            x, y = zone_point(rng, g) if bright else (rng.uniform(0, g.w), rng.uniform(0, g.h))
             r = rng.choice([0.8, 1.0, 1.2, 1.6, 2.2]) if bright else rng.choice([0.6, 0.8, 1.0])
             c = rng.choice([(245, 196, 81), (255, 236, 170), (255, 255, 255), (230, 170, 60)])
             a = rng.uniform(0.4, 0.95) if bright else rng.uniform(0.12, 0.3)
@@ -836,13 +880,13 @@ class Sparkle(Theme):
         stars = Image.new("RGB", im.size, "black")
         ds = ImageDraw.Draw(stars)
         for _ in range(16):
-            x, y = zone_point(rng)
+            x, y = zone_point(rng, g)
             sparkle(ds, x, y, rng.uniform(7, 16), (255, 240, 200))
         im = screen(im, light)
         return glow(im, stars, 6, passes=1)
 
-    def accent_mark(self, im, pal, rng):
-        bar = gradient([["#B8862B", "#F5C451", "#FFF0B8", "#F5C451", "#B8862B"]]).resize((W, 8))
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
+        bar = gradient([["#B8862B", "#F5C451", "#FFF0B8", "#F5C451", "#B8862B"]], (g.w, 8))
         im.paste(bar, (0, 0))
         return im
 
@@ -867,12 +911,12 @@ class Festive(Theme):
     def swatches(self):
         return ["#4A0D24", "#FF8F00", "#FFC93C", "#FFF4E0", "#E0115F"]
 
-    def background(self, im, pal, rng, kind):
-        im = gradient([["#5C1030", "#4A0D24", "#3A0A1C"], ["#4A0D24", "#3E0B20", "#4A0D24"], ["#3A0A1C", "#4A0D24", "#5C1030"]])
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
+        im = gradient([["#5C1030", "#4A0D24", "#3A0A1C"], ["#4A0D24", "#3E0B20", "#4A0D24"], ["#3A0A1C", "#4A0D24", "#5C1030"]], im.size)
         lights = Image.new("RGB", im.size, "black")
         dl = ImageDraw.Draw(lights)
         for _ in range(30):  # soft string-light bokeh in the margins
-            (x, y), r = zone_point(rng), rng.uniform(8, 20)
+            (x, y), r = zone_point(rng, g), rng.uniform(8, 20)
             c = rng.choice([(255, 176, 0), (255, 120, 40), (255, 220, 140)])
             dl.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v * 0.55) for v in c))
         im = glow(im, lights, 12, passes=1)
@@ -881,14 +925,14 @@ class Festive(Theme):
         n = 54  # above the header text (which starts at y=46)
         for i in range(n + 1):
             t = i / n
-            x = -10 + t * (W + 20)
-            y = 12 + math.sin(t * math.pi * 4) ** 2 * 8
+            x = -10 + t * (g.w + 20)
+            y = g.oy + 12 + math.sin(t * math.pi * 4) ** 2 * 8
             c = ["#FF8F00", "#FFB000", "#FF6F00", "#FFC93C"][i % 4]
             r = 11 + (i % 2) * 2
             d.ellipse([x - r, y - r, x + r, y + r], fill=c)
             d.ellipse([x - r * 0.45, y - r * 0.45, x + r * 0.45, y + r * 0.45], fill=rgba("#C25E00", 160))
-        for _ in range(70):  # confetti
-            x, y = zone_point(rng)
+        for _ in range(70 if not g.oy else 150):  # confetti
+            x, y = zone_point(rng, g)
             c = rng.choice(["#FFC93C", "#FF6F91", "#2EC4B6", "#FFFFFF", "#FF8F00"])
             a = rng.uniform(0, 6.28)
             s = rng.uniform(4, 9)
@@ -897,7 +941,7 @@ class Festive(Theme):
                       fill=rgba(c, 210))
         return im
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         return im
 
     def panel(self, im, box, pal, rng):
@@ -922,17 +966,11 @@ class Confetti(Theme):
     def swatches(self):
         return self.colours[:5]
 
-    def background(self, im, pal, rng, kind):
+    def background(self, im, pal, rng, kind, g=PORTRAIT):
         d = ImageDraw.Draw(im, "RGBA")
-        for _ in range(80):
+        for _ in range(80 if not g.oy else 180):
             # keep confetti in the margins and corners so it never sits under text
-            side = rng.random()
-            if side < 0.35:
-                x, y = rng.uniform(0, W), rng.uniform(110, 135) if rng.random() < 0.3 else rng.uniform(H - 135, H - 122)
-            elif side < 0.7:
-                x, y = rng.choice([rng.uniform(6, 50), rng.uniform(W - 50, W - 6)]), rng.uniform(110, H - 130)
-            else:
-                x, y = rng.uniform(0, W), rng.uniform(H - 118, H - 10) if rng.random() < 0.0 else rng.uniform(100, 130)
+            x, y = zone_point(rng, g)
             c = rgba(rng.choice(self.colours), 230)
             shape = rng.randrange(3)
             s = rng.uniform(5, 11)
@@ -947,9 +985,9 @@ class Confetti(Theme):
                 d.line(pts, fill=c, width=4, joint="curve")
         return im
 
-    def accent_mark(self, im, pal, rng):
+    def accent_mark(self, im, pal, rng, g=PORTRAIT):
         d = ImageDraw.Draw(im)
-        w = W / len(self.colours)
+        w = g.w / len(self.colours)
         for i, c in enumerate(self.colours):
             d.rectangle([i * w, 0, (i + 1) * w + 1, 12], fill=c)
         return im
