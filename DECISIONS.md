@@ -165,3 +165,13 @@
 - **Pull never replaces an original.** A database without `.data_version` was not downloaded, so `nps data pull` refuses unless `--force`. This keeps the Mac's database the source of truth until the GitHub refresh is proven.
 - **CLAUDE.md section 3 says scrapers run on the operator's laptop** because cloud sandboxes couldn't reach the NPS sites. GitHub's runners are a different network, so this is tested, not assumed: a manual workflow reports reachability per source (`nps doctor`) and runs the normal daily job. Only after the operator reviews it does it publish or get a schedule. Sources that block GitHub stay on the Mac; fund houses that forbid automated downloads stay manual everywhere (rule 7).
 
+
+## 2026-12-10: How funds are scored for the videos
+- **Month M's card judges the trades of month M-1.** Files say a trade happened in the month, not on which day, so inside one month buying before a rise and chasing it look the same. Alternative (judge inside the month): rejected, the answer is unknowable.
+- **A trade is the weight change prices do not explain** (C3), so money flowing into a fund is not mistaken for a call. Yardstick: the category's average priced holding, each fund counting equally (by rupees, Parag Parikh alone set the Flexi yardstick).
+- **Scores are "% of peers beaten"**, except Right calls and Chart timing, which are a share of traded money. Easy to say out loud and no tuning. Fewer than 5 funds: no score.
+- **Non-stock holdings are judged as groups** (Gold, Silver, REITs & InvITs, Equity ETFs): quant swapping one silver ETF for another is not two calls. Cash is what is left after everything else, so futures hedges count.
+- **Prices are month-end prices implied by the fund files** (median across funds; NSE blocks us). So "chart timing" is month-end only: no RSI or daily averages. Moves outside 0.67x-1.5x, or where every fund's share count changes by the same ratio, are treated as splits / bonuses / demergers and not graded.
+- **Agility (how much was traded) is shown but not scored:** trading a lot is not good in itself; whether it worked is in Right calls.
+- **Own NAV lookup:** month-ends on a weekend use the last NAV before it. `mart_holding_change` still needs an exact date, so its fund return is blank for such months (e.g. Oct 2026): to fix separately.
+- **Overlay is one plain HTML file** served by the app; the server makes every number and sentence and the page only draws. State is in memory: restarting clears the screen.

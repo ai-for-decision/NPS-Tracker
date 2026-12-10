@@ -180,3 +180,11 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - **Tests:** `tests/test_datashare.py` (8): personal tables emptied, identical re-export, parentless snapshot commit, URL from the git remote, pull installs / skips when current / keeps a backup / refuses a bad checksum / refuses to replace an original / says when nothing is published.
 - **Next:** operator creates a codespace and runs the workflow once; then decide on a nightly schedule and which sources stay on the Mac.
 
+
+## 2026-12-10: Fund scorecard and on-screen scores for recording (operator request)
+- **Scores** (`nps/compute/scorecard.py`, settings in `content/scorecard.yaml`): per fund, per month, within its category: Returns, Right calls, Chart timing, Asset calls, Sector picks, Defence, Sideways, and a weighted overall score and rank. Anything without enough data is "not scored" with the reason.
+- **On screen** (`nps/overlay/`, `/overlay`): transparent page for an OBS Browser source: score card, one score, right / wrong call stamp, ranking, who caught it. Driven from the new **Fund scorecard** page (`/scorecard`) or from RupeeVest with `userscripts/mmr-score-remote.user.js` (Option+S / N / B / C / H).
+- **Fix:** mutual-fund NAVs were lost for every day the daily job did not run (AMFI's file has only the latest day; nothing ran 24 Nov - 9 Dec). The history is now fetched again when the newest NAV is more than 4 days old. 1,451 NAVs recovered.
+- **Data:** `nps run daily` on 10 Dec: 76 November fund portfolios, NAVs to 9 Dec. Partial: HSBC's November file quarantined (5 funds), Baroda BNP page had no links, NPS Trust returned empty NAV files.
+- **Checked:** on real data, October trades judged by November prices agree with the operator's own comments in the October video (quant's silver and Reliance, DSP's cash). Tests: `tests/test_scorecard.py`.
+- **Not checked yet:** how the overlay and the page look in a browser and in OBS (the preview needs approval on the Mac).

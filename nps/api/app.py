@@ -45,6 +45,9 @@ def create_app(db_factory=db_dep) -> FastAPI:
     from nps.api.content import router as content_router
 
     app.include_router(content_router(db_factory))
+    from nps.api.scores import router as scores_router
+
+    app.include_router(scores_router(db_factory))
 
     @app.get("/api/meta")
     def meta(db: DB = Depends(db_factory)):
