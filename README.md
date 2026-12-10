@@ -50,19 +50,9 @@ On any other computer, step 2 is just `nps data pull`.
 | 30 Nov | Content studio, Codespaces and the shared database, live annotator and branded post cards |
 | 10 Dec | Fund scorecard, OBS overlay and RupeeVest hotkeys; fix for mutual-fund NAVs lost on days the job didn't run; November data |
 
-### Branches to consolidate
+### Branches
 
-Merge into `main` in this order:
-
-| Order | Branch | What it adds | Expect |
-|---|---|---|---|
-| 1 | `fund-scorecard` | Scorecard, overlay, RupeeVest scripts, this README | No conflicts |
-| 2 | `claude/confident-tesla-ojr3a1` | 12 post-card styles and the Post styles page | Clashes in notes / docs files only: keep both sides |
-| 3 | `claude/serene-tesla-vrtm2u` | Small fix to My portfolio's "Try an example" | Clashes in notes files only: keep both sides |
-| - | `content-pipeline-v1` | Nothing: already in `main` | Can be deleted |
-| - | `data` | The shared database, not code | **Never merge** |
-
-After each merge run `uv run pytest`.
+Everything is on `main` (merged 10 Dec). The `data` branch holds the shared database: **never merge it**.
 
 ### Known gaps
 

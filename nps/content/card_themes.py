@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import features, Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 W, H = 1080, 1350
 FONT_DIR = Path(__file__).parent / "fonts"
@@ -127,9 +127,13 @@ def _runs(face: Face, s: str):
     return out
 
 
+# Fixed-width digits need Pillow's libraqm, which some Macs lack. Without it the digits are only spaced a little differently.
+TABULAR = ["tnum"] if features.check("raqm") else None
+
+
 def text_width(face: Face, size: int, s: str) -> float:
     d = ImageDraw.Draw(Image.new("L", (1, 1)))
-    feats = ["tnum"] if face.numeric else None
+    feats = TABULAR if face.numeric else None
     return sum(d.textlength(t, font=f.at(size), features=feats) for f, t in _runs(face, s))
 
 
@@ -138,7 +142,7 @@ def draw_text(im: Image.Image, xy, s: str, face: Face, size: int, fill) -> float
     d = ImageDraw.Draw(im, "RGBA")
     x, y = xy
     base = y + face.at(size).getmetrics()[0]
-    feats = ["tnum"] if face.numeric else None
+    feats = TABULAR if face.numeric else None
     x0 = x
     for f, t in _runs(face, s):
         d.text((x, base), t, font=f.at(size), fill=fill, anchor="ls", features=feats)
