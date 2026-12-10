@@ -25,6 +25,13 @@ from nps.parsers.pf_sheet import LayoutUnknown
 from nps.sources import mf, mf_universe
 
 
+NAV_GAP_DAYS = 4  # a long weekend; anything longer means missed runs
+
+
+def _d(x) -> date:
+    return x if isinstance(x, date) else date.fromisoformat(str(x))
+
+
 def peer_label(category: str, cfg: dict) -> str:
     c = cfg["categories"].get(category, {})
     return f"MF {c.get('label', category)} - Direct Growth"
@@ -82,12 +89,16 @@ def ensure_master(db: DB, refs: list[mf.SchemeRef], names: dict[str, str], cfg: 
 
 
 def load_navs(db: DB, client: PoliteClient, navall_text: str, navall_raw_id: int, refs: list[mf.SchemeRef]) -> dict:
-    """Full history from mfapi.in once per fund (checked against AMFI); after that AMFI's own daily NAV."""
+    """Full history from mfapi.in once per fund (checked against AMFI); after that AMFI's own daily NAV.
+
+    AMFI's file only has the latest day, so after days without a run the days in between would be lost. When the
+    newest stored NAV is more than NAV_GAP_DAYS before AMFI's, the history is fetched again to fill the hole."""
     latest = mf.amfi_latest_navs(navall_text)
     t = db.t
     out = {"mf_nav_rows": 0, "errors": [], "warnings": []}
     with db.engine.connect() as c:
-        have_any = {x for (x,) in c.execute(sa.select(t.nav_daily.c.code).where(t.nav_daily.c.code.like("MF%")).distinct())}
+        newest = {code: _d(x) for code, x in c.execute(sa.select(t.nav_daily.c.code, sa.func.max(t.nav_daily.c.nav_date))
+                                                       .where(t.nav_daily.c.code.like("MF%")).group_by(t.nav_daily.c.code))}
     for r in refs:
         code = f"MF{r.amfi_code}"
         amfi = latest.get(r.amfi_code)
@@ -96,7 +107,7 @@ def load_navs(db: DB, client: PoliteClient, navall_text: str, navall_raw_id: int
             continue
         rows: dict[date, Decimal] = {}
         raw_id = navall_raw_id
-        if code not in have_any:
+        if code not in newest or (amfi[0] - newest[code]).days > NAV_GAP_DAYS:
             resp = client.get(mf.MFAPI.format(code=r.amfi_code))
             if resp.status_code != 200:
                 out["errors"].append(f"{r.name}: mfapi HTTP {resp.status_code}")

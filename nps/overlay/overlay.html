@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Score overlay</title>
+<!-- OBS browser source. Transparent; draws whatever /api/overlay says. 1rem = 10px on a 1920-wide source, so any 16:9 size works. -->
+<style>
+  :root { --ink:#f4f6fa; --dim:#aab4c4; --panel:#10151dF2; --track:#2a3342; --good:#35c27d; --mid:#f0b23e; --bad:#f2645c; --none:#5b6677; }
+  html { font-size: calc(100vw / 192); }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: transparent; color: var(--ink); overflow: hidden; width: 100vw; height: 100vh;
+         font-family: -apple-system, "SF Pro Display", "Segoe UI", Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+  body.preview { background: #39424f; }
+  .box { position: absolute; background: var(--panel); border-radius: 1.6rem; padding: 2.8rem 3rem 2rem; box-shadow: 0 1rem 4rem #0008; opacity: 0; }
+  .side { width: 52rem; top: 50%; }
+  body[data-side=right] .side { right: 4rem; transform: translate(6rem, -50%); }
+  body[data-side=left] .side { left: 4rem; transform: translate(-6rem, -50%); }
+  .side.in { animation: side .55s cubic-bezier(.2,.9,.25,1) forwards; }
+  .side.out, .low.out { animation: gone .3s ease-in forwards; }
+  @keyframes side { to { opacity: 1; transform: translate(0, -50%); } }
+  .low { left: 50%; bottom: 5rem; width: 132rem; transform: translate(-50%, 5rem); display: grid; grid-template-columns: 1fr auto; gap: 0 4rem; align-items: center; }
+  .low.in { animation: low .5s cubic-bezier(.2,.9,.25,1) forwards; }
+  @keyframes low { to { opacity: 1; transform: translate(-50%, 0); } }
+  @keyframes gone { from { opacity: 1; } to { opacity: 0; } }
+  .side.out { transform: translate(0, -50%) !important; } .low.out { transform: translate(-50%, 0) !important; }
+  .sub { color: var(--dim); font-size: 2rem; font-weight: 500; }
+  h1 { font-size: 3.6rem; line-height: 1.12; font-weight: 700; letter-spacing: -.01em; margin: .3rem 0 0; overflow-wrap: anywhere; }
+  .foot { color: var(--dim); font-size: 1.5rem; margin-top: 1.8rem; grid-column: 1 / -1; }
+  .top { display: flex; align-items: center; gap: 2.6rem; margin: 2rem 0 2.4rem; }
+  .ring { width: 15rem; height: 15rem; position: relative; flex: none; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 9; } .ring .t { stroke: var(--track); } .ring .v { stroke-linecap: round; }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 6rem; font-weight: 750; }
+  .rank { font-size: 4.4rem; font-weight: 700; line-height: 1; } .rank small { display: block; font-size: 2rem; font-weight: 500; color: var(--dim); margin-top: .8rem; line-height: 1.25; }
+  .bar { display: grid; grid-template-columns: 14.5rem 1fr 4.4rem; align-items: center; gap: 1.4rem; font-size: 2.2rem; font-weight: 600; padding: .62rem 0; opacity: 0; animation: row .35s ease-out forwards; animation-delay: var(--d); }
+  .bar i { height: 1.4rem; border-radius: .7rem; background: var(--track); overflow: hidden; }
+  .bar i::after { content: ""; display: block; height: 100%; width: 100%; border-radius: .7rem; background: var(--c); transform-origin: left; transform: scaleX(0); animation: grow .7s cubic-bezier(.2,.8,.2,1) forwards; animation-delay: calc(var(--d) + .15s); }
+  .bar b { text-align: right; font-size: 2.4rem; }
+  .bar.na { color: var(--dim); }
+  @keyframes grow { to { transform: scaleX(var(--s)); } }
+  @keyframes row { from { opacity: 0; transform: translateX(1.5rem); } to { opacity: 1; transform: none; } }
+  .row { display: grid; grid-template-columns: 4.4rem 1fr 5rem; gap: 1.2rem; align-items: center; font-size: 2.4rem; font-weight: 600; padding: .85rem 1.2rem; margin: 0 -1.2rem; border-radius: .8rem; opacity: 0; animation: row .35s ease-out forwards; animation-delay: var(--d); }
+  .row.mine { background: #2f6bff40; }
+  .row span:first-child { color: var(--dim); } .row b { text-align: right; color: var(--c); font-size: 2.7rem; }
+  .list { margin-top: 1.8rem; }
+  .big { font-size: 8rem; font-weight: 750; line-height: 1; color: var(--c); text-align: right; } .big small { font-size: 3rem; color: var(--dim); font-weight: 500; }
+  .line { font-size: 2.6rem; font-weight: 500; margin-top: 1rem; color: var(--ink); }
+  .line em { font-style: normal; color: var(--dim); }
+  .stamp { font-size: 4.2rem; font-weight: 800; letter-spacing: .04em; padding: 1.2rem 2.6rem; border: .6rem solid var(--c); color: var(--c); border-radius: 1.2rem; white-space: nowrap; opacity: 0; animation: stamp .35s cubic-bezier(.2,1.4,.4,1) .9s forwards; }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-4deg) scale(2); } to { opacity: 1; transform: rotate(-4deg) scale(1); } }
+  .grp { margin-top: 2rem; padding-top: 1.6rem; border-top: .1rem solid var(--track); }
+  .grp h2 { font-size: 2.6rem; display: flex; justify-content: space-between; gap: 2rem; margin: .2rem 0 .8rem; } .grp h2 b { color: var(--c); white-space: nowrap; }
+  .grp p { display: flex; justify-content: space-between; gap: 2rem; font-size: 2.1rem; padding: .3rem 0; } .grp p span { color: var(--dim); white-space: nowrap; }
+</style>
+</head>
+<body data-side="right">
+<div id="stage"></div>
+<script>
+const stage = document.getElementById("stage");
+if (new URLSearchParams(location.search).has("preview")) document.body.classList.add("preview");
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const colour = (s) => s == null ? "var(--none)" : s >= 65 ? "var(--good)" : s >= 35 ? "var(--mid)" : "var(--bad)";
+const tone = { right: "var(--good)", wrong: "var(--bad)", close: "var(--mid)" };
+const pct = (x) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(1)}%`;
+
+function ring(score) {
+  const c = 2 * Math.PI * 45;
+  return `<div class="ring"><svg viewBox="0 0 100 100"><circle class="t" cx="50" cy="50" r="45"/><circle class="v" cx="50" cy="50" r="45" stroke="${colour(score)}" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-to="${c * (1 - (score ?? 0) / 100)}"/></svg><b data-count="${score ?? ""}">${score == null ? "–" : 0}</b></div>`;
+}
+
+const DRAW = {
+  card: (s) => {
+    const move = s.rank && s.prev_rank && s.rank !== s.prev_rank ? (s.rank < s.prev_rank ? `up from #${s.prev_rank}` : `down from #${s.prev_rank}`) : "";
+    return `<div class="box side"><div class="sub">${esc(s.sub)}</div><h1>${esc(s.title)}</h1>
+      <div class="top">${ring(s.score)}<div class="rank">${s.rank ? `#${s.rank}` : ""}<small>${s.rank ? `of ${s.rank_of} funds` : esc(s.note || "overall score")}${move ? `<br>${move}` : ""}</small></div></div>
+      ${s.bars.map((b, i) => `<div class="bar ${b.score == null ? "na" : ""}" style="--d:${0.6 + i * 0.16}s;--s:${(b.score ?? 0) / 100};--c:${colour(b.score)}"><span>${esc(b.label)}</span><i></i><b>${b.score ?? "–"}</b></div>`).join("")}
+      <div class="foot">${esc(s.foot)}</div></div>`;
+  },
+  pillar: (s) => `<div class="box low"><div><div class="sub">${esc(s.title)} · ${esc(s.sub)}</div><h1>${esc(s.label)}</h1><div class="line">${esc(s.text)}</div></div>
+      <div class="big" style="--c:${colour(s.score)}"><span data-count="${s.score ?? ""}">${s.score == null ? "–" : 0}</span><small> / 100</small></div><div class="foot">${esc(s.foot)}</div></div>`,
+  call: (s) => `<div class="box low"><div><div class="sub">${esc(s.title)} · ${esc(s.when)}</div><h1>${esc(s.head)}</h1><div class="line"><em>${esc(s.weights)}</em> &nbsp; ${esc(s.after)}</div></div>
+      <div class="stamp" style="--c:${tone[s.verdict]}">${esc(s.stamp)}</div><div class="foot">${esc(s.foot)}</div></div>`,
+  board: (s) => `<div class="box side"><div class="sub">${esc(s.sub)} · ${s.ranked} funds</div><h1>${esc(s.title)}</h1><div class="list">
+      ${s.rows.map((r, i) => `<div class="row ${r.mine ? "mine" : ""}" style="--d:${0.5 + (s.rows.length - 1 - i) * 0.28}s;--c:${colour(r.score)}"><span>${r.pos}</span><span>${esc(r.name)}</span><b>${r.score}</b></div>`).join("")}
+      </div><div class="foot">${esc(s.foot)}</div></div>`,
+  caught: (s) => `<div class="box side"><div class="sub">${esc(s.sub)}</div><h1>${esc(s.title)}</h1>
+      ${s.groups.map((g) => `<div class="grp"><div class="sub">Best ${esc(g.what.toLowerCase())}</div><h2 style="--c:${g.ret >= 0 ? "var(--good)" : "var(--bad)"}">${esc(g.name)}<b>${pct(g.ret)}</b></h2>${g.funds.map((f) => `<p>${esc(f.name)}<span>${f.w.toFixed(1)}%${g.what === "Sector" ? " of stocks" : " of fund"}</span></p>`).join("")}</div>`).join("")}
+      <div class="foot">${esc(s.foot)}</div></div>`,
+};
+
+function animate(root) {
+  root.querySelectorAll("circle[data-to]").forEach((c) => c.animate([{ strokeDashoffset: c.getAttribute("stroke-dashoffset") }, { strokeDashoffset: c.dataset.to }], { duration: 1200, delay: 350, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }));
+  root.querySelectorAll("[data-count]").forEach((el) => {
+    if (el.dataset.count === "") return;
+    const to = +el.dataset.count, t0 = performance.now() + 350;
+    const step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 1200)); el.textContent = Math.round(to * (1 - (1 - k) ** 3)); if (k < 1 && el.isConnected) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+
+let shown = -1, turn = 0;
+async function draw(st) {
+  const mine = ++turn, old = stage.firstElementChild;
+  if (old) { old.classList.remove("in"); old.classList.add("out"); await new Promise((r) => setTimeout(r, 300)); }
+  if (mine !== turn) return;
+  document.body.dataset.side = st.side;
+  stage.innerHTML = DRAW[st.scene.kind] ? DRAW[st.scene.kind](st.scene) : "";
+  const el = stage.firstElementChild;
+  if (el) { el.classList.add("in"); animate(el); }
+}
+async function poll() {
+  try {
+    const st = await (await fetch("/api/overlay", { cache: "no-store" })).json();
+    if (st.version !== shown) { const first = shown === -1; shown = st.version; if (!first || st.scene.kind !== "hide") draw(st); }
+  } catch { /* app not running: keep what is on screen */ }
+  setTimeout(poll, 250);
+}
+poll();
+</script>
+</body>
+</html>

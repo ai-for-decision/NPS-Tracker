@@ -66,6 +66,9 @@ def create_app(db_factory=db_dep) -> FastAPI:
     # The live annotator runs inside RupeeVest / NSE pages: only those sites, and only /api/annotate.
     app.add_middleware(_PathCORS, prefix="/api/annotate/", allow_origins=list(ALLOWED_ORIGINS),
                        allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+    from nps.api.scores import router as scores_router
+
+    app.include_router(scores_router(db_factory))
 
     @app.get("/api/meta")
     def meta(db: DB = Depends(db_factory)):

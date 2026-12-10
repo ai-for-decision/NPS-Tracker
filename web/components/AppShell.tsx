@@ -16,6 +16,7 @@ const LINKS = [
   { href: "/analytics", label: "Overlap & metrics" },
   { href: "/company", label: "Company holders" },
   { href: "/portfolio", label: "My portfolio" },
+  { href: "/scorecard", label: "Fund scorecard" },
   { href: "/content", label: "Content studio" },
 ];
 

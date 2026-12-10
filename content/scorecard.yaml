@@ -1,0 +1,62 @@
+# Fund scorecard for the monthly reviews (MMR). Edit the numbers here; no code change needed.
+# Every score is 0-100. 50 = average. How each one is worked out: nps/compute/scorecard.py.
+
+weights:                 # how much each score counts towards the overall score (any numbers; they are scaled to 100)
+  returns: 20            # the month's return vs every fund in the category
+  stock_calls: 25        # were last month's buys and sells right, now that a month of prices is in?
+  chart: 10              # did this month's trades go with the chart, or chase / catch a falling knife?
+  asset_calls: 10        # cash, gold & silver, REITs, foreign, bonds and hedges vs the category
+  sector: 10             # did it own more of the sectors that went up?
+  defence: 15            # how little it fell on the days the category fell (last 3 months)
+  sideways: 10           # what it made on the days the category went nowhere (last 3 months)
+
+weights_by_category:     # overrides for one category
+  Multi: {stock_calls: 15, asset_calls: 25, sector: 5}
+
+rules:
+  min_peers: 5           # fewer funds than this in the category: no score, never a guess
+  min_calls: 3           # fewer gradeable trades than this: no stock-calls / chart score
+  min_weight_scored: 60  # overall score only when at least this % of the weights could be scored
+  call_min_pct: 0.10     # a trade counts when it moved at least this % of the fund
+  deadband_pct: 1.0      # within +/- this of the average holding = "too close to call"
+  cash_call_min_pct: 2.0 # a cash move this big counts as a cash call
+  flat_day_pct: 0.25     # category moved less than this in a day = a sideways day
+  days_window_months: 3  # window for defence / sideways
+  min_days: 8            # fewer down (or flat) days than this: no score
+  chase_3m_pct: 25       # bought after a 3-month rise of this much = "chased"
+  knife_month_pct: -8    # bought while below its average, after a monthly fall of this much ...
+  knife_from_high_pct: -15 #   ... and this far below its recent high = "falling knife"
+  strength_3m_pct: 20    # sold after a 3-month rise of this much = "sold into strength"
+  late_from_high_pct: -30 # sold this far below the recent high = "sold late"
+  split_jump: [0.67, 1.5] # a monthly price move outside this is treated as a split / bonus / demerger, not graded
+
+# RupeeVest group names used in your Tampermonkey scripts -> fund name in the tracker.
+mmr_groups:
+  focused1: Axis Focused Fund
+  focused2: Invesco India Focused Fund
+  focused3: SBI FOCUSED FUND
+  focused4: Bandhan Focused Fund
+  lm1: Axis Large & Mid Cap Fund
+  lm2: Bajaj Finserv Large & Mid Cap Fund
+  mid1: Axis Midcap Fund
+  mid2: Invesco India Mid Cap Fund
+  mid3: HSBC Midcap Fund
+  small1: Axis Small Cap Fund
+  small2: TRUSTMF SMALL CAP FUND
+  small3: QUANTUM SMALL CAP FUND
+  small4: BANDHAN Small Cap Fund
+  flexi1: Parag Parikh Flexi Cap Fund
+  flexi2: Helios Flexi Cap Fund
+  multi1: Quant Multi Asset Allocation Fund
+  multi2: DSP Multi Asset Allocation Fund
+  innovation1: Axis Innovation Fund
+  innovation3: UTI Innovation Fund
+  innovation4: Union Innovation & Opportunities Fund
+  innovation5: BANDHAN INNOVATION FUND
+
+disclaimer: "Scores describe past disclosed portfolios. Not investment advice."
+
+verdict_words:           # the stamp on screen
+  right: RIGHT CALL
+  wrong: WRONG CALL
+  close: TOO CLOSE
