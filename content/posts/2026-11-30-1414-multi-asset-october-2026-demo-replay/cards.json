@@ -3,6 +3,10 @@
  "title": "Multi Asset October 2026 (demo replay)",
  "month": "2026-10",
  "category": "Multi",
+ "style": "midnight",
+ "size": "portrait",
+ "format": "png",
+ "edited": false,
  "images": [
   "01-title.png",
   "02-quant-multi-asset-allocation-fund.png",
@@ -28,6 +32,7 @@
  "slides": [
   {
    "kind": "fund",
+   "key": "fund:MFQUANT:Multi Asset Allocation Fund",
    "entity": "Quant Multi Asset Allocation Fund",
    "first_named": "2:24",
    "card": {
@@ -107,10 +112,12 @@
     ]
    },
    "page": 2,
+   "label": "quant-multi-asset-allocation-fund",
    "file": "02-quant-multi-asset-allocation-fund.png"
   },
   {
    "kind": "holding",
+   "key": "holding:Blue Star Limited",
    "entity": "Blue Star Limited",
    "first_named": "3:57",
    "primary": {
@@ -156,10 +163,12 @@
    ],
    "headline_fund_chosen_because": "a fund named in the session (biggest ₹ move)",
    "page": 3,
+   "label": "blue-star-limited",
    "file": "03-blue-star-limited.png"
   },
   {
    "kind": "holding",
+   "key": "holding:JIO PLATFORMS LIMITED",
    "entity": "JIO PLATFORMS LIMITED",
    "first_named": "4:53",
    "primary": {
@@ -205,10 +214,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 4,
+   "label": "jio-platforms-limited",
    "file": "04-jio-platforms-limited.png"
   },
   {
    "kind": "holding",
+   "key": "holding:RELIANCE INDUSTRIES LTD.",
    "entity": "RELIANCE INDUSTRIES LTD.",
    "first_named": "5:14",
    "primary": {
@@ -267,10 +278,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 5,
+   "label": "reliance-industries-ltd",
    "file": "05-reliance-industries-ltd.png"
   },
   {
    "kind": "holding",
+   "key": "holding:ITC LTD",
    "entity": "ITC LTD",
    "first_named": "5:55",
    "primary": {
@@ -329,10 +342,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 6,
+   "label": "itc-ltd",
    "file": "06-itc-ltd.png"
   },
   {
    "kind": "fund",
+   "key": "fund:MFDSP:Multi Asset Allocation Fund",
    "entity": "DSP Multi Asset Allocation Fund",
    "first_named": "16:33",
    "card": {
@@ -412,10 +427,12 @@
     ]
    },
    "page": 7,
+   "label": "dsp-multi-asset-allocation-fund",
    "file": "07-dsp-multi-asset-allocation-fund.png"
   },
   {
    "kind": "holding",
+   "key": "holding:LARSEN AND TOUBRO LTD",
    "entity": "LARSEN AND TOUBRO LTD",
    "first_named": "16:51",
    "primary": {
@@ -474,10 +491,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 8,
+   "label": "larsen-and-toubro-ltd",
    "file": "08-larsen-and-toubro-ltd.png"
   },
   {
    "kind": "holding",
+   "key": "holding:NTPC LTD",
    "entity": "NTPC LTD",
    "first_named": "17:02",
    "primary": {
@@ -536,10 +555,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 9,
+   "label": "ntpc-ltd",
    "file": "09-ntpc-ltd.png"
   },
   {
    "kind": "holding",
+   "key": "holding:Samsung Electronics Limited",
    "entity": "Samsung Electronics Limited",
    "first_named": "17:10",
    "primary": {
@@ -558,10 +579,12 @@
    "others": [],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 10,
+   "label": "samsung-electronics-limited",
    "file": "10-samsung-electronics-limited.png"
   },
   {
    "kind": "holding",
+   "key": "holding:TECH MAHINDRA LIMITED",
    "entity": "TECH MAHINDRA LIMITED",
    "first_named": "19:17",
    "primary": {
@@ -620,10 +643,12 @@
    ],
    "headline_fund_chosen_because": "a fund named in the session (biggest ₹ move)",
    "page": 11,
+   "label": "tech-mahindra-limited",
    "file": "11-tech-mahindra-limited.png"
   },
   {
    "kind": "holding",
+   "key": "holding:INFOSYS TECHNOLOGIES LTD",
    "entity": "INFOSYS TECHNOLOGIES LTD",
    "first_named": "19:17",
    "primary": {
@@ -682,10 +707,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 12,
+   "label": "infosys-technologies-ltd",
    "file": "12-infosys-technologies-ltd.png"
   },
   {
    "kind": "holding",
+   "key": "holding:LT Foods Ltd",
    "entity": "LT Foods Ltd",
    "first_named": "19:24",
    "primary": {
@@ -704,10 +731,12 @@
    "others": [],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 13,
+   "label": "lt-foods-ltd",
    "file": "13-lt-foods-ltd.png"
   },
   {
    "kind": "holding",
+   "key": "holding:EICHER MOTORS LIMITED",
    "entity": "EICHER MOTORS LIMITED",
    "first_named": "19:24",
    "primary": {
@@ -766,10 +795,12 @@
    ],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 14,
+   "label": "eicher-motors-limited",
    "file": "14-eicher-motors-limited.png"
   },
   {
    "kind": "holding",
+   "key": "holding:CIE Automotive India Limited",
    "entity": "CIE Automotive India Limited",
    "first_named": "19:34",
    "primary": {
@@ -788,10 +819,12 @@
    "others": [],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 15,
+   "label": "cie-automotive-india-limited",
    "file": "15-cie-automotive-india-limited.png"
   },
   {
    "kind": "fund",
+   "key": "fund:MFALPHAGRE:Multi Asset Allocation Fund",
    "entity": "AlphaGrep Multi Asset Allocation Fund",
    "first_named": "28:42",
    "card": {
@@ -871,10 +904,12 @@
     ]
    },
    "page": 16,
+   "label": "alphagrep-multi-asset-allocation-fund",
    "file": "16-alphagrep-multi-asset-allocation-fund.png"
   },
   {
    "kind": "holding",
+   "key": "holding:Nexus Select Trust",
    "entity": "Nexus Select Trust",
    "first_named": "29:08",
    "primary": {
@@ -893,10 +928,12 @@
    "others": [],
    "headline_fund_chosen_because": "the fund being discussed when it was named",
    "page": 17,
+   "label": "nexus-select-trust",
    "file": "17-nexus-select-trust.png"
   },
   {
    "kind": "fund",
+   "key": "fund:MFHSBC:Multi Asset Allocation Fund",
    "entity": "HSBC Multi Asset Allocation Fund",
    "first_named": "33:03",
    "card": {
@@ -976,10 +1013,12 @@
     ]
    },
    "page": 18,
+   "label": "hsbc-multi-asset-allocation-fund",
    "file": "18-hsbc-multi-asset-allocation-fund.png"
   },
   {
    "kind": "holding",
+   "key": "holding:Prudent Corporate Advisory Services Ltd.",
    "entity": "Prudent Corporate Advisory Services Ltd.",
    "first_named": "36:46",
    "primary": {
@@ -998,6 +1037,7 @@
    "others": [],
    "headline_fund_chosen_because": "biggest ₹ move in the category",
    "page": 19,
+   "label": "prudent-corporate-advisory-services-ltd",
    "file": "19-prudent-corporate-advisory-services-ltd.png"
   }
  ],

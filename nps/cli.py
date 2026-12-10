@@ -625,22 +625,65 @@ def annotate_sessions() -> None:
 
 
 @annotate_app.command("posts")
-def annotate_posts(session_file: str = typer.Argument(..., help="A session log, e.g. content/sessions/2026-11-30-1015-multi-asset.json")) -> None:
-    """Make the branded card images and the Claude prompt for one session (content/posts/<session id>/)."""
+def annotate_posts(
+    session_file: str = typer.Argument(..., help="A session log, e.g. content/sessions/2026-11-30-1015-multi-asset.json"),
+    style: str = typer.Option(None, help="Card style (see `nps annotate styles`). Default: the one in content/post_style.yaml."),
+    format: str = typer.Option("png", "--format", help="png (sharpest) or jpg (smaller files)."),
+    size: str = typer.Option(None, help="portrait (4:5 feed), square (1:1) or story (9:16). Default: content/post_style.yaml."),
+) -> None:
+    """Make the branded card images and the Claude prompt for one session (content/posts/<session id>/).
+    Your edits (content/edits/<session id>.json) and brand kit (content/brand.yaml) are applied."""
     from pathlib import Path
 
-    from nps.content import annotate, posts
+    from nps.content import posts
 
     try:
-        res = posts.make_posts(Path(session_file))
+        res = posts.make_posts(Path(session_file), style=style, fmt=format, size=size)
+    except KeyError as e:
+        console.print(f"[red]{e.args[0]}[/red]")
+        raise typer.Exit(1)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]Could not read that session: {e}[/red]")
         raise typer.Exit(1)
     for n in res.notes:
         console.print(f"- {n}")
-    console.print(f"{len(res.images)} card images in {res.folder}")
+    console.print(f"{len(res.images)} card images ({style or posts.default_style()} style, {size or posts.default_size()}) in {res.folder}")
     console.print("Next: follow prompt_for_claude.md in that folder to write posts.md, then:\n"
                   f"  nps annotate check \"{res.folder}\"")
+
+
+@annotate_app.command("styles")
+def annotate_styles(use: str = typer.Option(None, "--use", help="Make this style the default for posts and the morning routine."),
+                    size: str = typer.Option(None, help="With --use: portrait, square or story.")) -> None:
+    """List the post-card styles; --use <style> [--size <size>] sets the default (saved in content/post_style.yaml)."""
+    from nps.content import card_themes, posts
+
+    if use:
+        try:
+            posts.set_default_style(use, size)
+        except KeyError as e:
+            console.print(f"[red]{e.args[0]}[/red]")
+            raise typer.Exit(1)
+        console.print(f"Default is now [bold]{use}[/bold], {posts.default_size()}. Commit content/post_style.yaml so the morning routine uses it.")
+    default = posts.default_style()
+    for t in card_themes.THEMES.values():
+        mark = "  [green]← default[/green]" if t.id == default else ""
+        console.print(f"[bold]{t.id:<12}[/bold] {t.name}: {t.description}{mark}")
+
+
+@annotate_app.command("examples")
+def annotate_examples(
+    session_file: str = typer.Option("content/sessions/2026-11-30-1414-multi-asset-october-2026-demo-replay.json",
+                                     help="Session to draw the examples from."),
+    out: str = typer.Option("docs/post-styles", help="Folder for the example images."),
+) -> None:
+    """One example strip per style (title, fund, holding and closing cards) for docs/post-styles/."""
+    from pathlib import Path
+
+    from nps.content import posts
+
+    paths = posts.style_examples(Path(session_file), Path(out))
+    console.print(f"{len(paths)} example images in {out}")
 
 
 @annotate_app.command("check")
@@ -667,7 +710,7 @@ def annotate_check(folder: str = typer.Argument(..., help="A posts folder (conte
 
 @annotate_app.command("publish")
 def annotate_publish(push: bool = typer.Option(True, "--push/--no-push", help="Push to GitHub after committing.")) -> None:
-    """Commit new session logs (content/sessions) and push them, so the 9am routine can make posts from them."""
+    """Commit new session logs, card edits, brand kit and chosen style (content/) and push them for the 9am routine."""
     import subprocess
 
     from nps import config
@@ -675,13 +718,15 @@ def annotate_publish(push: bool = typer.Option(True, "--push/--no-push", help="P
     def git(*a, check=True):
         return subprocess.run(["git", *a], cwd=config.ROOT, capture_output=True, text=True, check=check)
 
-    git("add", "--", "content/sessions")
-    staged = git("diff", "--cached", "--name-only", "--", "content/sessions").stdout.split()
+    paths = [p for p in ("content/sessions", "content/edits", "content/brand.yaml", "content/brand", "content/post_style.yaml")
+             if (config.ROOT / p).exists()]
+    git("add", "--", *paths)
+    staged = git("diff", "--cached", "--name-only", "--", *paths).stdout.split()
     if not staged:
         console.print("No new or changed sessions to publish.")
     else:
-        git("commit", "-m", f"Live annotator: {len(staged)} session log(s)", "--", "content/sessions")
-        console.print(f"Committed {len(staged)} session file(s).")
+        git("commit", "-m", f"Live annotator: {len(staged)} session / edit / brand file(s)", "--", *paths)
+        console.print(f"Committed {len(staged)} file(s): sessions, card edits, brand kit and chosen style.")
     if push:
         r = git("push", check=False)
         if r.returncode:

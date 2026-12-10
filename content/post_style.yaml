@@ -1,0 +1,5 @@
+# Style and size of the post card images made by `nps annotate posts` and the morning routine.
+# Choose in the app (Content studio > Post styles) or write one of the styles: midnight, newsprint, pencil, marker, watercolour, pop, glass, riso, neon, sparkle, festive, confetti
+# and one of the sizes: portrait, square, story
+default_style: midnight
+default_size: portrait

@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Card, Empty, PageHeader, Segmented } from "@/components/ui";
 import { Markdown } from "@/components/Markdown";
@@ -124,6 +125,9 @@ function StudioInner() {
               className={`w-full text-left px-2 py-1.5 rounded-md text-[13px] ${view === "words" ? "bg-accent-soft text-accent font-medium" : "hover:bg-panel"}`}>
               Word list <span className="text-muted font-normal">· fix names captions get wrong</span>
             </button>
+            <Link href="/content/styles" className="block w-full text-left px-2 py-1.5 rounded-md text-[13px] hover:bg-panel">
+              Post styles <span className="text-muted font-normal">· 12 looks for post images</span>
+            </Link>
           </div>
         </aside>
         <section className="min-w-0">
