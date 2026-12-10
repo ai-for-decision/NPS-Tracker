@@ -175,6 +175,11 @@
 - **Fonts bundled** (Inter, SIL Open Font License) so cards look the same on the Mac and in the cloud and the ₹ sign always renders.
 - **Routine at 08:42 IST, not 09:00:** scheduled runs at the top of the hour queue behind everyone else's; 08:42 has drafts ready by 9.
 
+## 2026-11-30: "Try an example" waits for the scheme list instead of the test waiting
+- **Choice:** disable the button until `/api/holdings/schemes` has loaded (the page fix), rather than adding a wait for that request in the e2e tests.
+- **Why:** the bug is in the page. A person clicking quickly got an empty form with no message. A test-only wait would hide it.
+- **Alternative:** apply the example unfiltered and filter it once the list arrives (more state to keep in sync for no visible gain).
+
 ## 2026-11-30: Twelve post styles, one layout, numbers never hand-drawn
 - **Styles change materials, not content:** every style draws the same layout and order of information, so choosing a look can never change what a post says, and the morning drafts' text fits any of them.
 - **Numbers always in Inter (tabular digits), also in Pencil, Marker and Watercolour:** handwritten digits read as approximate and are easy to misread (1/7, 3/8); these are exact disclosure figures. The hand-drawn feel goes on frames, labels, badges and backgrounds. Alternative (handwriting everywhere) rejected for that reason.
