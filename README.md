@@ -10,6 +10,70 @@ Everything runs on your own computer from public data; nothing is sent anywhere.
 
 ---
 
+## Start here (10 Dec 2026)
+
+### Monthly routine: get new data, score, record
+
+Run these **on the Mac**, around the **10th-12th** of each month, when fund houses have published the month before.
+Nothing runs by itself yet (`nps schedule` is not built), so a month you skip is a month with no new data until you run it.
+
+| Step | Do this | Why |
+|---|---|---|
+| 1 | Save the files for Axis, Bandhan, Bajaj Finserv and Trust into `~/NPS Inbox` | Their sites don't allow automatic downloads, and 10 of the 22 review funds are theirs (section 5b) |
+| 2 | `nps run daily` | Fetches NAVs and portfolios and recomputes everything. About 20 minutes; safe to repeat |
+| 3 | `nps status` | Shows how fresh the data is and which files could not be read |
+| 4 | `nps serve` | Opens the app. Go to **Fund scorecard**, then record (section 8) |
+| 5 | `nps data publish` | Updates the shared copy on GitHub, for codespaces and other computers |
+
+On any other computer, step 2 is just `nps data pull`.
+
+### What you can do with it
+
+| Page or tool | What it gives you |
+|---|---|
+| Screener | Returns and ranks for every NPS scheme, 1 day to 10 years |
+| Holdings tracker | Each fund's holdings month by month, with buys and sells marked |
+| Biggest moves | The largest buys and sells across funds in a month |
+| Overlap & metrics | How alike two funds are, and which funds are most similar |
+| Company holders | Which funds own a stock, and whether they are adding or selling |
+| My portfolio | What you own underneath your funds |
+| **Fund scorecard** (new) | Monthly scores and ranks, with right / wrong calls |
+| **OBS overlay** (new) | Those scores on screen while you record, so there is less to edit later |
+| Content studio | YouTube chapters, titles, descriptions and posts from a transcript |
+| Live annotator | Highlights funds and stocks on RupeeVest as you name them |
+
+### What was built, in order
+
+| When | What |
+|---|---|
+| 24 Nov | NAVs and returns, holdings, tracker, biggest moves, overlap, company, portfolio and sector pages; mutual funds from 18 fund houses; inbox for blocked sites |
+| 30 Nov | Content studio, Codespaces and the shared database, live annotator and branded post cards |
+| 10 Dec | Fund scorecard, OBS overlay and RupeeVest hotkeys; fix for mutual-fund NAVs lost on days the job didn't run; November data |
+
+### Branches to consolidate
+
+Merge into `main` in this order:
+
+| Order | Branch | What it adds | Expect |
+|---|---|---|---|
+| 1 | `fund-scorecard` | Scorecard, overlay, RupeeVest scripts, this README | No conflicts |
+| 2 | `claude/confident-tesla-ojr3a1` | 12 post-card styles and the Post styles page | Clashes in notes / docs files only: keep both sides |
+| 3 | `claude/serene-tesla-vrtm2u` | Small fix to My portfolio's "Try an example" | Clashes in notes files only: keep both sides |
+| - | `content-pipeline-v1` | Nothing: already in `main` | Can be deleted |
+| - | `data` | The shared database, not code | **Never merge** |
+
+After each merge run `uv run pytest`.
+
+### Known gaps
+
+- HSBC's November file could not be read (5 funds); Baroda BNP Paribas's page showed no links.
+- SBI Innovative Opportunities is not followed yet. Innovation has too few loaded funds to rank.
+- Chart timing uses month-end prices only, because NSE blocks automatic downloads.
+- The overlay has not been checked on screen or in OBS yet.
+- SEBI limits how recent the prices in educational content may be: check the current rule before publishing scores.
+
+---
+
 ## 1. Run it — pick ONE way
 
 ### 0. In your browser, nothing to install (GitHub Codespaces) — easiest
@@ -271,7 +335,43 @@ says exactly where. Matching, highlighting, cards and session logs stay the same
 
 ---
 
-## 8. If you need to work on it without Claude
+## 8. Fund scorecard and on-screen scores
+
+Scores each fund 0-100 every month against its category, and shows the scores on screen while you record.
+
+| Score | What it asks | Weight |
+|---|---|---|
+| Returns | What share of the category did it beat? | 20% |
+| Right calls | Were last month's buys and sells right, judged by this month's prices? | 25% |
+| Chart timing | Did it chase, catch a falling knife or sell late? | 10% |
+| Asset calls | Did its cash, gold / silver, REIT, foreign, bond and hedge positions pay off? | 10% |
+| Sector picks | Did it own more of the sectors that rose? | 10% |
+| Defence | How little did it fall on the category's down days (3 months)? | 15% |
+| Sideways | What did it make on flat days (3 months)? | 10% |
+
+Multi-asset funds use different weights. Weights, limits, the words on the stamp, the disclaimer and your list of review
+funds are all in `content/scorecard.yaml`. A score that can't be worked out shows "–" and says why; it is never guessed.
+
+**Set up once**
+
+1. OBS: **Sources → + → Browser**, address `http://127.0.0.1:8000/overlay`, size = your OBS canvas (2560×1440 on the Mac).
+2. Tampermonkey: add `userscripts/mmr-score-remote.user.js`. Allow it to connect to `127.0.0.1` when asked.
+
+**While recording** (`nps serve` must be running), on a RupeeVest page opened with your `?group=` links:
+
+| Keys | Shows |
+|---|---|
+| Option + S | Score card of the fund on this page |
+| Option + N | Next: the card, then its right / wrong calls one by one |
+| Option + B | Ranking of the category |
+| Option + C | Who caught it: the best sector and stocks, and which funds owned them |
+| Option + H | Hide |
+
+The **Fund scorecard** page has the same buttons, and every score in its table can be clicked to put it on screen.
+
+---
+
+## 9. If you need to work on it without Claude
 
 | | |
 |---|---|
@@ -283,7 +383,7 @@ says exactly where. Matching, highlighting, cards and session logs stay the same
 
 ---
 
-## 9. Keeping a copy on GitHub
+## 10. Keeping a copy on GitHub
 
 The code is at **https://github.com/ai-for-decision/NPS-Tracker** (public). This Mac signs in with an SSH key, so
 sending new work is just:
