@@ -17,6 +17,8 @@ app.add_typer(schedule_app, name="schedule")
 app.add_typer(inbox_app, name="inbox")
 app.add_typer(content_app, name="content")
 app.add_typer(data_app, name="data")
+annotate_app = typer.Typer(no_args_is_help=True, help="Live annotator sessions -> branded post cards and post drafts.")
+app.add_typer(annotate_app, name="annotate")
 console = Console()
 
 
@@ -607,3 +609,83 @@ def data_pull(force: bool = typer.Option(False, "--force", help="Download even i
         console.print(f"Downloaded the shared database: data as of {r['data_as_of']}, exported {r['exported_at']}.")
     else:
         console.print(f"Database already current (data as of {r['data_as_of']}).")
+
+
+@annotate_app.command("sessions")
+def annotate_sessions() -> None:
+    """List saved live-annotator sessions (content/sessions) and whether their posts are done."""
+    from nps.content import annotate
+
+    rows = annotate.list_sessions()
+    if not rows:
+        console.print("No sessions yet. Start one with the browser script (README: Live annotator).")
+    for r in rows:
+        console.print(f"{r['id']}  {r['utterances']} lines, {r['entities']} names  "
+                      + ("[green]posts done[/green]" if r["posts_done"] else "posts not made yet"))
+
+
+@annotate_app.command("posts")
+def annotate_posts(session_file: str = typer.Argument(..., help="A session log, e.g. content/sessions/2026-11-30-1015-multi-asset.json")) -> None:
+    """Make the branded card images and the Claude prompt for one session (content/posts/<session id>/)."""
+    from pathlib import Path
+
+    from nps.content import annotate, posts
+
+    try:
+        res = posts.make_posts(Path(session_file))
+    except (FileNotFoundError, ValueError) as e:
+        console.print(f"[red]Could not read that session: {e}[/red]")
+        raise typer.Exit(1)
+    for n in res.notes:
+        console.print(f"- {n}")
+    console.print(f"{len(res.images)} card images in {res.folder}")
+    console.print("Next: follow prompt_for_claude.md in that folder to write posts.md, then:\n"
+                  f"  nps annotate check \"{res.folder}\"")
+
+
+@annotate_app.command("check")
+def annotate_check(folder: str = typer.Argument(..., help="A posts folder (content/posts/<session id>) containing posts.md.")) -> None:
+    """Check posts.md: every number must be in facts.md; chapters and lengths must be valid. Writes checks.md."""
+    from pathlib import Path
+
+    from nps.content import posts
+
+    if not (Path(folder) / "posts.md").exists():
+        console.print("[red]No posts.md in that folder yet.[/red]")
+        raise typer.Exit(1)
+    r = posts.check_posts(Path(folder))
+    for n in r["untraced_numbers"]:
+        console.print(f"[red]Number not in facts.md: {n}[/red]")
+    for n in r["chapter_notes"]:
+        console.print(f"[yellow]Chapters: {n}[/yellow]")
+    for h in r["missing_sections"]:
+        console.print(f"[red]Missing section: {h}[/red]")
+    console.print(f"Instagram {r['instagram_chars']} chars, Threads {r['threads_chars']} chars. "
+                  + ("[green]All checks passed.[/green]" if r["ok"] else "[red]Fix the items above.[/red]"))
+    raise typer.Exit(0 if r["ok"] else 1)
+
+
+@annotate_app.command("publish")
+def annotate_publish(push: bool = typer.Option(True, "--push/--no-push", help="Push to GitHub after committing.")) -> None:
+    """Commit new session logs (content/sessions) and push them, so the 9am routine can make posts from them."""
+    import subprocess
+
+    from nps import config
+
+    def git(*a, check=True):
+        return subprocess.run(["git", *a], cwd=config.ROOT, capture_output=True, text=True, check=check)
+
+    git("add", "--", "content/sessions")
+    staged = git("diff", "--cached", "--name-only", "--", "content/sessions").stdout.split()
+    if not staged:
+        console.print("No new or changed sessions to publish.")
+    else:
+        git("commit", "-m", f"Live annotator: {len(staged)} session log(s)", "--", "content/sessions")
+        console.print(f"Committed {len(staged)} session file(s).")
+    if push:
+        r = git("push", check=False)
+        if r.returncode:
+            console.print("[red]Push failed.[/red] " + (r.stderr.strip().splitlines() or [""])[-1]
+                          + "\nIf it says the remote has new work: run `git pull --rebase` and then this command again.")
+            raise typer.Exit(1)
+        console.print("Pushed. The morning routine will pick them up.")

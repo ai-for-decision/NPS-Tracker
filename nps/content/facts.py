@@ -80,7 +80,9 @@ _MAIN = ("equity", "preference", "foreign_equity", "foreign_fund", "mf_unit", "r
 _DEBT = ("debt", "govt_security")
 
 
-def _move(r) -> Move:
+def move_row(r) -> Move:
+    """One mart_holding_change row (joined with instrument name and asset_type) as rounded card numbers.
+    The only place these numbers are converted: the fact sheet and the live annotator both use it."""
     return Move(
         name=" ".join(r.name.split()), group=category(r.asset_type, r.name), status=r.status,
         w_prev=None if r.w_prev_e6 is None else round(_pct(r.w_prev_e6), 2), w=round(_pct(r.w_e6), 2),
@@ -123,10 +125,10 @@ def fund_facts(db: DB, scheme_key: str, display_name: str, month: date, mentione
         return sorted(xs, key=lambda r: -abs(r.flow_paise or 0))[:n]
 
     main, debt = top(_MAIN, top_main), top(_DEBT, top_debt)
-    ff.moves = [_move(r) for r in main]
-    ff.debt_moves = [_move(r) for r in debt]
+    ff.moves = [move_row(r) for r in main]
+    ff.debt_moves = [move_row(r) for r in debt]
     shown = {r.instrument_id for r in main + debt}
-    ff.mentioned = [_move(r) for r in rows if r.instrument_id in mentioned_ids and r.instrument_id not in shown
+    ff.mentioned = [move_row(r) for r in rows if r.instrument_id in mentioned_ids and r.instrument_id not in shown
                     and r.asset_type != "derivative" and max(_pct(r.w_e6) or 0, _pct(r.w_prev_e6) or 0) >= 0.05]
     return ff
 

@@ -166,6 +166,15 @@
 - **CLAUDE.md section 3 says scrapers run on the operator's laptop** because cloud sandboxes couldn't reach the NPS sites. GitHub's runners are a different network, so this is tested, not assumed: a manual workflow reports reachability per source (`nps doctor`) and runs the normal daily job. Only after the operator reviews it does it publish or get a schedule. Sources that block GitHub stay on the Mac; fund houses that forbid automated downloads stay manual everywhere (rule 7).
 
 
+## 2026-11-30: Live annotator: placeholder speech, own branded cards, drafts in GitHub issues
+- **Speech recognition is a placeholder** (operator's choice for this demo): type / paste, or replay the October captions. A real recogniser (Whisper or another open-source model, run locally) plugs in as one more `SpeechSource` streaming `{t, text}` from 127.0.0.1; nothing else changes. Alternative (the browser's own speech API): sends audio to Google / Apple, rejected for now.
+- **Post images are our own branded cards, not screenshots of RupeeVest or NSE pages** (operator's choice): their pages are their content and design; our cards carry only numbers from the funds' public disclosures, via our database.
+- **Posts are drafts in GitHub issues, never auto-published.** One issue per session; the operator edits and posts by hand. Nothing in the routine has social-network access.
+- **The annotator only reads and marks the page you are viewing.** No crawling, navigation, clicks or requests to RupeeVest / NSE (CLAUDE.md rule 7). It talks only to `nps serve` on the same computer; CORS is open to those two sites on `/api/annotate/` only, and saves must be JSON so an ordinary web form elsewhere cannot write sessions.
+- **Card numbers are re-read from the database when posts are made**, not taken from the session file: the log keeps what was shown live, but an edited or stale log can't put numbers on a card (differences are reported).
+- **Fonts bundled** (Inter, SIL Open Font License) so cards look the same on the Mac and in the cloud and the ₹ sign always renders.
+- **Routine at 08:42 IST, not 09:00:** scheduled runs at the top of the hour queue behind everyone else's; 08:42 has drafts ready by 9.
+
 ## 2026-12-10: How funds are scored for the videos
 - **Month M's card judges the trades of month M-1.** Files say a trade happened in the month, not on which day, so inside one month buying before a rise and chasing it look the same. Alternative (judge inside the month): rejected, the answer is unknowable.
 - **A trade is the weight change prices do not explain** (C3), so money flowing into a fund is not mistaken for a call. Yardstick: the category's average priced holding, each fund counting equally (by rupees, Parag Parikh alone set the Flexi yardstick).
