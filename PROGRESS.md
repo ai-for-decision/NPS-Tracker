@@ -221,3 +221,9 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - **Data:** `nps run daily` on 10 Dec: 76 November fund portfolios, NAVs to 9 Dec. Partial: HSBC's November file quarantined (5 funds), Baroda BNP page had no links, NPS Trust returned empty NAV files.
 - **Checked:** on real data, October trades judged by November prices agree with the operator's own comments in the October video (quant's silver and Reliance, DSP's cash). Tests: `tests/test_scorecard.py`.
 - **Not checked yet:** how the overlay and the page look in a browser and in OBS (the preview needs approval on the Mac).
+
+## 2026-12-13: GitHub refresh trial #1 (operator: "free check first")
+- **Run:** Actions → Refresh data #1 (run 49125699892), manual, publish unticked: success in 25 min, daily = partial, nothing published. Same day `nps doctor` on the Mac for comparison.
+- **Same on both:** NPS Trust (NAV, PDFs, PF links), Aditya Birla, Axis, DSP pension funds, AMFI answer; SBI, UTI, Kotak (bot checks), HDFC (403), Tata (502), Max Life (expired certificate) and NSE (timeouts) fail. Daily NAVs to 11 Dec, returns and holding changes computed in the cloud.
+- **Lost in the cloud only:** LIC Pension Fund (certificate chain: the site omits its intermediate certificate; the Mac's trust store fills it in, Linux does not), ICICI Pension Fund (403 from GitHub), and fund houses HSBC (timeout), Sundaram (timeout) and Union (connection refused), which all worked from the Mac on 10 Dec. Likely they refuse foreign or data-centre addresses; untested from an Indian server.
+- **Next:** decide hosting (operator); if an India server, run `nps doctor` there before moving the nightly job.
