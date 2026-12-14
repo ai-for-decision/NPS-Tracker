@@ -6,7 +6,7 @@ Decided 14 Dec 2026: public site, anyone can sign in with Google, **no purchases
 |---|---|---|
 | Website + market data | **GitHub Pages** at `https://ai-for-decision.github.io/NPS-Tracker/` | Ready-made files, served worldwide. Nothing can run out of capacity, crash or be switched off for being idle. ~100 GB of downloads a month allowed. |
 | Sign-in + saved work | **Firebase** (Google), free "Spark" plan | Google sign-in built in; a database for portfolios, screens, roles and the admin history. No card needed, so it can never charge you. |
-| Nightly update | The Mac (`nps run daily --publish`), then GitHub rebuilds the site at 23:30 IST | The Mac reaches every source; GitHub's servers can't reach 5 of them (13 Dec trial). |
+| Nightly update | **GitHub Actions** ("Refresh data", 22:00 IST), then "Publish website" rebuilds the site | Nothing depends on a computer being on. Downloaded files are kept in the project's Releases (`raw-YYYY-MM`), never in the code, so the repository stays small. |
 
 An Oracle Cloud server was tried first (14 Dec): its free Arm servers in India were "out of capacity", and free-only accounts can have idle servers stopped. The server version of the app (sign-in, users database, roles, admin) still exists and works on the Mac; it's ready if a server is ever wanted (`deploy/oracle-free-server.sh` and friends).
 
@@ -31,8 +31,11 @@ An Oracle Cloud server was tried first (14 Dec): its free Arm servers in India w
 ### 2. GitHub Pages
 Repository → Settings → Pages → Source: **GitHub Actions**. The workflow `.github/workflows/site.yml` publishes on every change to `main`, every night at 23:30 IST, or by hand (Actions → Publish website → Run workflow).
 
-### 3. Keeping the data fresh
-On the Mac, `nps run daily --publish` updates the data and publishes it to the repository's `data` branch; the site rebuilds from it at 23:30. If the Mac is off, the site stays up and shows the last data with its "data as of" date.
+### 3. Keeping the data fresh (automatic)
+- Every night at 22:00 IST GitHub runs "Refresh data": NAVs, new monthly holdings (days 1–20 of a month, weekly after), and files uploaded to `inbox/`. If it didn't crash it publishes the database (`data` branch), keeps the newly downloaded files as a zip in Releases, clears loaded files from `inbox/`, and "Publish website" rebuilds the site. A failed update never replaces the data.
+- Website → Admin → **Data updates**: "Update data now", "Upload a fund house's file" (into `inbox/`), "Rebuild the website" (each opens the GitHub page that does it), the last updates, fund houses still waiting for a file, held-back files.
+- Sources that don't answer GitHub's servers (13 Dec trial): ICICI Pension Fund (403), HSBC and Sundaram (timeouts), Union (refused). Upload their monthly files through the Admin page. LIC works since 15 Dec: its site sends the wrong intermediate certificate, so `nps/certs/intermediates.pem` adds the right public one (verification is never switched off).
+- The Mac is optional: `nps data pull` gives it the latest data; `nps run daily --publish` still works if ever wanted.
 
 ## Limits to watch
 - GitHub Pages: 1 GB per site. Today ~210 MB; each new month adds ~20 MB. The nightly job warns at 700 MB and stops at 900 MB; the fix is to keep the last 24 months online (older months stay in the Mac app).
