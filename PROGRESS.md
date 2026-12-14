@@ -247,3 +247,4 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - `nps run daily --publish` publishes the database for the website after the update.
 - pytest 463 passed; web type-check clean.
 - Next: operator creates the Firebase project (docs/hosting.md step 1) and turns on Pages; then merge to main, publish data, first deploy, test sign-in for real.
+- 2026-12-14 (late): **set up and pushed.** Firebase project `nps-tracker-517716` (Spark): Google sign-in on, authorised domain `ai-for-decision.github.io`, Firestore in asia-south1 (Mumbai) with `deploy/firebase/firestore.rules` published, `config/admins` holding the operator's Google account. Repository variable `FIREBASE_WEB_CONFIG` set; GitHub Pages source = GitHub Actions. `nps data publish` (data as of 2026-12-09); `hosting` pushed to `main` (c478d78), first "Publish website" run started.
