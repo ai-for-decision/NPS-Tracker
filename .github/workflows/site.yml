@@ -61,16 +61,20 @@ jobs:
           if [ "$mb" -gt 700 ]; then echo "::warning::Data files are ${mb} MB; keep fewer months online soon"; fi
 
       - name: Check every answer against the API (same data)
-        run: uv run python scripts/check_site.py --site site-data --n 120 | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          set -o pipefail
+          uv run python scripts/check_site.py --site site-data --n 120 | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Build the website
         env:
           NEXT_PUBLIC_BASE_PATH: /NPS-Tracker
           NEXT_PUBLIC_HOSTED: "1"
+          FIREBASE_WEB_CONFIG: ${{ vars.FIREBASE_WEB_CONFIG }}
         run: |
           npm run build --prefix web
           mv site-data web/out/data
-          if [ -f deploy/firebase/web-config.json ]; then cp deploy/firebase/web-config.json web/out/firebase-config.json; fi
+          # Firebase's public web settings (a repository variable, so Google's key scanners don't flag the repo)
+          if [ -n "$FIREBASE_WEB_CONFIG" ]; then printf '%s' "$FIREBASE_WEB_CONFIG" > web/out/firebase-config.json; fi
           touch web/out/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3

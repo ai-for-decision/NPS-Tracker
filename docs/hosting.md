@@ -26,7 +26,7 @@ An Oracle Cloud server was tried first (14 Dec): its free Arm servers in India w
 2. **Authentication** → Get started → Sign-in method → **Google** → Enable → Save. Then Settings → Authorised domains → add `ai-for-decision.github.io`.
 3. **Firestore Database** → Create database → location **asia-south1 (Mumbai)** → production mode. Then the **Rules** tab → paste `deploy/firebase/firestore.rules` → Publish.
 4. Firestore → Data → Start collection `config` → document id `admins` → field `emails`, type array, your Google email(s).
-5. Project settings → Your apps → **Web** (`</>`) → register "NPS Tracker web" (no Firebase Hosting) → copy the `firebaseConfig` values into `deploy/firebase/web-config.json`. These values are public by design (every visitor's browser gets them); the rules are what protect the data.
+5. Project settings → Your apps → **Web** (`</>`) → register "NPS Tracker web" (no Firebase Hosting) → copy the `firebaseConfig` values (as JSON) into the repository variable `FIREBASE_WEB_CONFIG` (Settings → Secrets and variables → Actions → Variables), and for local previews into `deploy/firebase/web-config.json` (git-ignored). These values are public by design (every visitor's browser gets them); the rules are what protect the data. Kept out of the repository only so Google's key scanners don't raise false alarms.
 
 ### 2. GitHub Pages
 Repository → Settings → Pages → Source: **GitHub Actions**. The workflow `.github/workflows/site.yml` publishes on every change to `main`, every night at 23:30 IST, or by hand (Actions → Publish website → Run workflow).

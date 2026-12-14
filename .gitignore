@@ -14,3 +14,4 @@ deploy/.env
 backups/
 site-data/
 site-data.building/
+deploy/firebase/web-config.json
