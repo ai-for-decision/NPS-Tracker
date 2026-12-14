@@ -1,15 +1,21 @@
 "use client";
 
 import { FundPicker } from "@/components/FundPicker";
+import { StockPicker } from "@/components/StockPicker";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useApp } from "@/components/AppShell";
+import { signInHref } from "@/lib/me";
 import { monthLabel, pp, rupees, useNumMode } from "@/lib/money";
 import { MIX_COLOR, MIX_ORDER } from "@/lib/mix";
 import { BarList, Card, Caret, Empty, HoverCard, HowTo, InfoTip, PageHeader, Segmented, Stat } from "@/components/ui";
 
 interface SchemeOpt { scheme_key: string; pf: string; family: string; months: { month: string }[] }
-interface Item { scheme: string; amount: string }
-interface Saved { id: number; name: string; items: { scheme: string; amount: string }[] }
+/** One line of the portfolio: a fund (NPS / mutual fund), a share held directly, or a class without data yet. */
+interface Item { asset: string; key: string; amount: string; name?: string }
+interface Saved { id: number; name: string; items: Item[] }
+interface AssetClass { key: string; label: string; how: "fund" | "direct" | "planned"; key_hint: string; note: string; available: boolean }
+interface LeftOut { asset: string; key: string; label: string; amount: number; reason: string }
 interface LHolding {
   instrument_id: number; name: string; isin: string | null; industry: string | null; category: string; rupees: number; pct: number;
   sector: string; sector_basis: "index" | "industry" | null; sector_index?: string | null;
@@ -17,6 +23,7 @@ interface LHolding {
 }
 interface LT {
   months: string[]; latest?: string; total?: number; note?: string; loaded_months?: Record<string, string[]>;
+  entered_total?: number; covered_pct?: number | null; not_included?: LeftOut[];
   schemes?: { scheme: string; pf: string; family: string; amount: number; share: number }[];
   holdings?: LHolding[]; mix?: Record<string, number>; sector_mix?: Record<string, number>; cap_list_period?: string | null;
   concentration?: { top10: number; hhi: number; companies: number };
@@ -25,16 +32,20 @@ interface LT {
 
 const OVERLAP_WARN = 50;
 const EXAMPLE: Item[] = [
-  { scheme: "PFM003:SCHEME E - TIER I", amount: "600000" },
-  { scheme: "PFM007:SCHEME E - TIER I", amount: "300000" },
-  { scheme: "PFM013:SCHEME E - TIER I", amount: "100000" },
+  { asset: "nps", key: "PFM003:SCHEME E - TIER I", amount: "600000" },
+  { asset: "nps", key: "PFM007:SCHEME E - TIER I", amount: "300000" },
+  { asset: "nps", key: "PFM013:SCHEME E - TIER I", amount: "100000" },
 ];
-const isMF = (k: string) => k.startsWith("MF");
+const BLANK: Item = { asset: "fund", key: "", amount: "" };
+const DRAFT = "pf-draft";  // unsaved lines survive the trip to Google's sign-in page
+const kindOf = (asset: string) => (asset === "nps" || asset === "mf" || asset === "fund" ? "fund" : asset);
 
 export default function PortfolioPage() {
   const [mode] = useNumMode();
   const [opts, setOpts] = useState<SchemeOpt[]>([]);
-  const [items, setItems] = useState<Item[]>([{ scheme: "", amount: "" }]);
+  const { me } = useApp();
+  const [classes, setClasses] = useState<AssetClass[]>([]);
+  const [items, setItems] = useState<Item[]>([{ ...BLANK }]);
   const [months, setMonths] = useState("6");
   const [saved, setSaved] = useState<Saved[]>([]);
   const [name, setName] = useState("");
@@ -50,11 +61,18 @@ export default function PortfolioPage() {
   const loadSaved = () => fetch("/api/portfolios").then((r) => r.json()).then(setSaved);
   useEffect(() => {
     fetch("/api/holdings/schemes").then((r) => r.json()).then(setOpts);
+    fetch("/api/assets").then((r) => r.json()).then(setClasses);
     loadSaved();
+    try {
+      const d = sessionStorage.getItem(DRAFT);
+      if (d) { const x = JSON.parse(d); setItems(x.items); setName(x.name ?? ""); sessionStorage.removeItem(DRAFT); }
+    } catch {}
   }, []);
 
+  const canSave = !me || me.mode === "local" || me.signed_in;
   const label = (k: string) => { const o = opts.find((x) => x.scheme_key === k); return o ? `${o.pf} · ${o.family}` : k; };
-  const valid = items.filter((i) => i.scheme && Number(i.amount) > 0);
+  const assetOf = (it: Item) => (kindOf(it.asset) === "fund" ? (it.key.startsWith("MF") ? "mf" : "nps") : it.asset);
+  const valid = items.filter((i) => i.key && Number(i.amount) > 0).map((i) => ({ asset: assetOf(i), key: i.key, amount: i.amount }));
   const total = valid.reduce((a, i) => a + Number(i.amount), 0);
   const key = JSON.stringify([valid, months]);
 
@@ -63,7 +81,7 @@ export default function PortfolioPage() {
     const id = setTimeout(() => {
       setBusy(true); setErr(null);
       fetch("/api/lookthrough", { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: valid.map((i) => ({ scheme: i.scheme, amount: i.amount })), months: Number(months) }) })
+        body: JSON.stringify({ items: valid, months: Number(months) }) })
         .then(async (r) => { if (!r.ok) throw new Error((await r.json()).detail ?? `HTTP ${r.status}`); return r.json(); })
         .then(setRes).catch((e) => setErr(String(e?.message ?? e))).finally(() => setBusy(false));
     }, 250);
@@ -78,8 +96,11 @@ export default function PortfolioPage() {
     if (!r.ok) { setMsg((await r.json()).detail ?? "could not save"); return; }
     setMsg(`Saved “${name.trim()}”`); loadSaved();
   };
-  const open = (s: Saved) => { setItems(s.items.map((i) => ({ scheme: i.scheme, amount: String(Number(i.amount)) }))); setName(s.name); setMsg(null); };
+  const open = (s: Saved) => { setItems(s.items.map((i) => ({ ...i, amount: String(Number(i.amount)) }))); setName(s.name); setMsg(null); };
   const remove = async (s: Saved) => { await fetch(`/api/portfolios/${s.id}`, { method: "DELETE" }); if (name === s.name) setName(""); loadSaved(); };
+  const keepDraft = () => { try { sessionStorage.setItem(DRAFT, JSON.stringify({ items, name })); } catch {} };
+  const cls = (k: string) => classes.find((c) => c.key === k);
+  const kinds = [{ key: "fund", label: "Fund" }, ...classes.filter((c) => c.how !== "fund").map((c) => ({ key: c.key, label: c.label.replace(" you hold directly", "") }))];
 
   const ms = res?.months ?? [];
   const rows = useMemo(() => {
@@ -107,18 +128,36 @@ export default function PortfolioPage() {
 
   return (
     <div>
-      <PageHeader title="My portfolio exposure" subtitle="Enter what you hold in each scheme; see what you own underneath, company by company, and how it moved month to month" />
+      <PageHeader title="Portfolio X-ray" subtitle="Enter your funds, shares and other holdings; see what you own underneath, company by company, and how it moved month to month" />
 
       <HowTo items={[{ k: "lookthrough" }, { k: "caret" }, { k: "overlapWarn" }, { k: "top10" }, { k: "hhi" }, { k: "sameMonth" }]} />
 
       <div className="grid lg:grid-cols-[minmax(0,1fr)_18rem] gap-4 mb-4 items-start">
         <Card title="Your holdings" actions={<span className="text-[12px] text-muted">Total {rupees(total, mode)}</span>}>
           <div className="space-y-2">
-            {items.map((it, i) => (
+            {items.map((it, i) => {
+              const kind = kindOf(it.asset);
+              const c = cls(it.asset);
+              return (
               <div key={i} className="flex flex-wrap gap-2 items-center" data-testid="pf-row">
+                <select aria-label={`Type ${i + 1}`} value={kind} className="input w-28" data-testid={`kind-${i + 1}`}
+                  onChange={(e) => setItem(i, { asset: e.target.value, key: "", name: undefined })}>
+                  {kinds.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+                </select>
                 <div className="flex-1 min-w-[14rem]">
-                  <FundPicker mode="single" label={`Scheme ${i + 1}`} testId={`scheme-${i + 1}`} universe="all" value={it.scheme}
-                    onChange={(k) => setItem(i, { scheme: k })} disabledKeys={items.filter((_, j) => j !== i).map((x) => x.scheme)} placeholder="Choose a scheme…" />
+                  {kind === "fund" ? (
+                    <FundPicker mode="single" label={`Scheme ${i + 1}`} testId={`scheme-${i + 1}`} universe="all" value={it.key}
+                      onChange={(k) => setItem(i, { key: k, asset: k.startsWith("MF") ? "mf" : "nps" })} disabledKeys={items.filter((_, j) => j !== i).map((x) => x.key)} placeholder="Choose a scheme…" />
+                  ) : c?.how === "direct" ? (
+                    <StockPicker label={`Share ${i + 1}`} testId={`stock-${i + 1}`} value={it.key ? { id: it.key, name: it.name ?? `#${it.key}` } : null}
+                      onPick={(h) => setItem(i, { key: String(h.instrument_id), name: h.name })} />
+                  ) : (
+                    <div>
+                      <input aria-label={`${c?.label ?? it.asset} ${i + 1}`} value={it.key} maxLength={120} onChange={(e) => setItem(i, { key: e.target.value })}
+                        placeholder={c?.key_hint ?? ""} className="input w-full" />
+                      <div className="text-[11px] text-muted mt-0.5">Saved with your portfolio, but not in the X-ray yet: {c?.note}</div>
+                    </div>
+                  )}
                 </div>
                 <div className="relative">
                   <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted text-[13px]">₹</span>
@@ -126,16 +165,16 @@ export default function PortfolioPage() {
                     onChange={(e) => setItem(i, { amount: e.target.value.replace(/[^0-9.]/g, "") })} className="input w-40 num" style={{ paddingLeft: 22 }} />
                 </div>
                 <span className="text-[12px] text-muted w-14 num">{it.amount && total ? `${((Number(it.amount) / total) * 100).toFixed(1)}%` : ""}</span>
-                <button className="px-2 py-1 rounded text-muted hover:bg-panel hover:text-fg" aria-label={`Remove row ${i + 1}`} onClick={() => setItems((xs) => (xs.length > 1 ? xs.filter((_, j) => j !== i) : [{ scheme: "", amount: "" }]))}>✕</button>
+                <button className="px-2 py-1 rounded text-muted hover:bg-panel hover:text-fg" aria-label={`Remove row ${i + 1}`} onClick={() => setItems((xs) => (xs.length > 1 ? xs.filter((_, j) => j !== i) : [{ ...BLANK }]))}>✕</button>
               </div>
-            ))}
+            ); })}
           </div>
           <div className="flex flex-wrap gap-2 mt-3 items-center">
-            <button className="btn" onClick={() => setItems((xs) => [...xs, { scheme: "", amount: "" }])}>+ Add scheme</button>
+            <button className="btn" onClick={() => setItems((xs) => [...xs, { ...BLANK }])}>+ Add a line</button>
             {/* Disabled until the scheme list has loaded: the example is filtered to loaded schemes, so a click before
                 that would silently empty the form (seen as a flaky e2e failure). Never leave zero input rows. */}
             <button className="btn" disabled={!opts.length} title={opts.length ? undefined : "Loading schemes…"}
-              onClick={() => { const ex = EXAMPLE.filter((e) => opts.some((o) => o.scheme_key === e.scheme)); setItems(ex.length ? ex : [{ scheme: "", amount: "" }]); setName(""); }}>Try an example</button>
+              onClick={() => { const ex = EXAMPLE.filter((e) => opts.some((o) => o.scheme_key === e.key)); setItems(ex.length ? ex : [{ ...BLANK }]); setName(""); }}>Try an example</button>
             <label className="ml-auto text-[13px] text-muted flex items-center gap-1.5">Months
               <select aria-label="Months shown" value={months} onChange={(e) => setMonths(e.target.value)} className="input">{["3", "6", "12"].map((n) => <option key={n}>{n}</option>)}</select>
             </label>
@@ -143,38 +182,46 @@ export default function PortfolioPage() {
         </Card>
 
         <Card title="Saved portfolios">
-          <div className="flex gap-2">
-            <input aria-label="Portfolio name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. My NPS" className="input flex-1 min-w-0" />
-            <button className="btn btn-primary disabled:opacity-50" disabled={!name.trim() || !valid.length} onClick={save}>Save</button>
-          </div>
+          {canSave ? (
+            <div className="flex gap-2">
+              <input aria-label="Portfolio name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. My NPS" className="input flex-1 min-w-0" />
+              <button className="btn btn-primary disabled:opacity-50" disabled={!name.trim() || !valid.length} onClick={save}>Save</button>
+            </div>
+          ) : (
+            <div className="text-[13px]">
+              <p className="text-muted mb-2">The X-ray works without an account. To keep a portfolio and open it on any device, sign in.</p>
+              <a href={signInHref("/portfolio")} onClick={keepDraft} className="btn btn-primary" data-testid="sign-in-to-save">Sign in with Google to save</a>
+            </div>
+          )}
           {msg && <div className="text-[12px] text-muted mt-1.5" role="status">{msg}</div>}
           <ul className="mt-3 space-y-1">
             {saved.map((s) => (
               <li key={s.id} className="flex items-center gap-2 text-[13px]" data-testid="saved-pf">
                 <button className="flex-1 text-left hover:text-accent truncate" onClick={() => open(s)}>{s.name}</button>
-                <span className="text-muted text-[12px]">{s.items.length} scheme{s.items.length === 1 ? "" : "s"}</span>
+                <span className="text-muted text-[12px]">{s.items.length} line{s.items.length === 1 ? "" : "s"}</span>
                 <button className="px-2 py-1 rounded text-muted hover:bg-panel hover:text-fg" aria-label={`Delete ${s.name}`} onClick={() => remove(s)}>✕</button>
               </li>
             ))}
-            {saved.length === 0 && <li className="text-[12px] text-muted">Nothing saved yet. Saved portfolios live in the local database, not the browser.</li>}
+            {saved.length === 0 && canSave && <li className="text-[12px] text-muted">Nothing saved yet. {me?.mode === "google" ? "Saved portfolios are kept with your account, not in this browser." : "Saved portfolios live in the local database, not the browser."}</li>}
           </ul>
         </Card>
       </div>
 
       {!valid.length && <div className="card"><Empty>Choose a scheme and enter an amount to see what you own underneath. Or press “Try an example”.</Empty></div>}
       {err && <div className="card p-4 text-neg">Could not compute: {err}</div>}
-      {res && res.months.length === 0 && (
-        <div className="card p-4" data-testid="no-common-month">
-          <div className="font-medium">No month in which every chosen scheme is loaded.</div>
-          <div className="text-[13px] text-muted mt-1">Months are never mixed across funds. Loaded months per scheme:</div>
-          <ul className="text-[13px] mt-2 space-y-0.5">{Object.entries(res.loaded_months ?? {}).map(([k, v]) => <li key={k}><b>{label(k)}</b>: {v.map(monthLabel).join(", ") || "none"}</li>)}</ul>
+      {res && (res.not_included?.length ?? 0) > 0 && (
+        <div className="card p-4 mb-4" data-testid="not-included">
+          <div className="font-medium">{res.months.length ? <>The X-ray covers {rupees(res.total ?? 0, mode)} of the {rupees(res.entered_total ?? 0, mode)} you entered ({pp(res.covered_pct, 1, false)}%).</> : "Nothing here can be looked through yet."}</div>
+          <div className="text-[13px] text-muted mt-1">These lines are left out, never estimated:</div>
+          <ul className="text-[13px] mt-2 space-y-1">{res.not_included!.map((x) => (
+            <li key={`${x.asset}|${x.key}`}><b>{x.asset === "nps" || x.asset === "mf" ? label(x.key) : x.label}</b> · {rupees(x.amount, mode)}: <span className="text-muted">{x.reason}</span></li>))}</ul>
         </div>
       )}
 
       {res && res.months.length > 0 && (
         <div className={`space-y-4 ${busy ? "opacity-60" : ""}`} data-testid="lt-results">
           <div className="flex flex-wrap gap-3">
-            <Stat label="Invested" value={rupees(res.total, mode)} sub={`${res.schemes?.length} schemes · as of ${monthLabel(res.latest!)}`} />
+            <Stat label="Looked through" value={rupees(res.total, mode)} sub={`${res.schemes?.length} line${res.schemes?.length === 1 ? "" : "s"} · as of ${monthLabel(res.latest!)}`} />
             <Stat label="Companies you own" value={res.concentration?.companies ?? 0} sub="securities with an ISIN" />
             <Stat label="Top 10 companies" value={`${pp(res.concentration?.top10, 1, false)}%`} sub="of your money" info="top10" />
             <Stat label="Concentration (HHI)" value={pp(res.concentration?.hhi, 0, false)} sub="lower is more spread out" info="hhi" />

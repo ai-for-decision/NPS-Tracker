@@ -734,3 +734,29 @@ def annotate_publish(push: bool = typer.Option(True, "--push/--no-push", help="P
                           + "\nIf it says the remote has new work: run `git pull --rebase` and then this command again.")
             raise typer.Exit(1)
         console.print("Pushed. The morning routine will pick them up.")
+
+
+@app.command()
+def backup(to: str = typer.Option(..., "--to", help="Folder to write the copies into."),
+           keep: int = typer.Option(14, help="How many dated copies of each database to keep.")) -> None:
+    """Consistent copies of both databases (market data and users' saved work), safe while the site is running."""
+    import sqlite3
+    from datetime import datetime
+    from pathlib import Path
+
+    from nps import config
+
+    out = Path(to).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
+    for label, url in (("users", config.USER_DATABASE_URL), ("nps", config.DATABASE_URL)):
+        if not url.startswith("sqlite:///"):
+            console.print(f"[yellow]{label}: not SQLite ({url.split(':')[0]}); use that server's own backup[/yellow]")
+            continue
+        src_path = url.removeprefix("sqlite:///")
+        dest = out / f"{label}_{stamp}.db"
+        with sqlite3.connect(src_path) as src, sqlite3.connect(dest) as dst:
+            src.backup(dst)  # SQLite's online backup: a consistent snapshot even while the app writes
+        console.print(f"{label}: {dest} ({dest.stat().st_size / 1e6:.1f} MB)")
+        for old in sorted(out.glob(f"{label}_*.db"))[:-keep]:
+            old.unlink()

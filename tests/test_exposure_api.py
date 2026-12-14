@@ -144,11 +144,70 @@ def test_lookthrough_history_holds_amounts_fixed(env):
         assert h["pct"] == pytest.approx(cells[h["month"]]["w"], abs=1e-3)
 
 
-def test_lookthrough_with_no_common_month_says_so(env):
+def test_unknown_fund_is_left_out_not_blocking(env):
+    """One fund we can't look through no longer stops the X-ray: it is listed with the reason, the rest is computed."""
     _, client = env
     r = client.post("/api/lookthrough", json={"items": [{"scheme": LIC, "amount": 1}, {"scheme": "PFM999:NOPE", "amount": 1}]}).json()
-    assert r["months"] == [] and "no month" in r["note"]
-    assert r["loaded_months"][LIC] == ["2026-09-01", "2026-10-01"] and r["loaded_months"]["PFM999:NOPE"] == []
+    assert r["months"] == ["2026-09-01", "2026-10-01"]
+    assert r["total"] == 1 and r["entered_total"] == 2 and r["covered_pct"] == 50
+    assert [(x["key"], x["reason"]) for x in r["not_included"]] == [("PFM999:NOPE", "Not a scheme we know.")]
+
+
+def _drop_month(db, scheme, month):
+    with db.engine.begin() as c:
+        c.execute(db.t.mart_holding_change.delete().where(db.t.mart_holding_change.c.scheme_key == scheme,
+                                                         db.t.mart_holding_change.c.month == month))
+        c.execute(db.t.scheme_month.delete().where(db.t.scheme_month.c.scheme_key == scheme, db.t.scheme_month.c.month == month))
+
+
+@pytest.mark.parametrize("lic_amt,ab_amt,month,left", [(700, 300, "2026-09-01", AB), (300, 700, "2026-10-01", LIC)])
+def test_month_covering_most_money_wins_and_others_are_named(env, lic_amt, ab_amt, month, left):
+    """LIC only has September, Aditya Birla only October: months are never mixed, so the X-ray uses the month
+    holding most of the money and names the other fund with its own month."""
+    db, client = env
+    _drop_month(db, LIC, date(2026, 10, 1))
+    r = client.post("/api/lookthrough", json={"items": [{"scheme": LIC, "amount": lic_amt}, {"scheme": AB, "amount": ab_amt}]}).json()
+    assert r["months"] == [month] and r["latest"] == month
+    assert [x["key"] for x in r["not_included"]] == [left]
+    assert "months are never mixed" in r["not_included"][0]["reason"]
+    assert r["total"] == max(lic_amt, ab_amt) and r["entered_total"] == 1000
+
+
+def test_direct_share_adds_to_the_same_company(env):
+    db, client = env
+    with db.engine.connect() as c:
+        iid = c.execute(sa.select(db.t.instrument.c.instrument_id).where(db.t.instrument.c.isin == HDFC_BANK)).scalar()
+    base = client.post("/api/lookthrough", json={"items": [{"scheme": LIC, "amount": 100000}]}).json()
+    r = client.post("/api/lookthrough", json={"items": [{"asset": "nps", "key": LIC, "amount": 100000},
+                                                       {"asset": "stock", "key": str(iid), "amount": 5000}]}).json()
+    h0 = next(h for h in base["holdings"] if h["isin"] == HDFC_BANK)
+    h1 = next(h for h in r["holdings"] if h["isin"] == HDFC_BANK)
+    assert h1["rupees"] == pytest.approx(h0["rupees"] + 5000, abs=0.01)
+    assert {b["pf"] for b in h1["by_scheme"]} == {"LIC", "Held directly"}
+    assert r["total"] == 105000 and r["not_included"] == []
+    assert sum(h["pct"] for h in r["holdings"]) == pytest.approx(100, abs=0.5)
+
+
+def test_crypto_is_accepted_but_listed_not_estimated(env):
+    _, client = env
+    r = client.post("/api/lookthrough", json={"items": [{"asset": "nps", "key": LIC, "amount": 900},
+                                                       {"asset": "crypto", "key": "BTC", "amount": 100}]}).json()
+    assert r["total"] == 900 and r["entered_total"] == 1000 and r["covered_pct"] == 90
+    (left,) = r["not_included"]
+    assert left["asset"] == "crypto" and left["key"] == "BTC" and "crypto" in left["reason"].lower()
+    assert not any("BTC" in h["name"] for h in r["holdings"])
+
+
+def test_only_planned_assets_says_nothing_to_look_through(env):
+    _, client = env
+    r = client.post("/api/lookthrough", json={"items": [{"asset": "gold", "key": "SGB", "amount": 10}]}).json()
+    assert r["months"] == [] and r["not_included"][0]["asset"] == "gold"
+
+
+def test_asset_classes_listed(env):
+    _, client = env
+    got = {a["key"]: a["available"] for a in client.get("/api/assets").json()}
+    assert got["nps"] and got["mf"] and got["stock"] and not got["crypto"]
 
 
 @pytest.mark.parametrize("body", [{"items": []}, {"items": [{"scheme": LIC, "amount": 0}]}, {"items": [{"scheme": LIC, "amount": "abc"}]}])
@@ -164,17 +223,29 @@ def test_portfolios_crud_is_user_scoped(env):
     pid = client.post("/api/portfolios", json={"name": "My NPS", "items": items}).json()["id"]
     assert client.post("/api/portfolios", json={"name": "My NPS", "items": items[:1]}).json()["id"] == pid  # same name updates
     got = client.get("/api/portfolios").json()
-    assert got == [{"id": pid, "name": "My NPS", "items": [{"scheme": LIC, "amount": "600000"}]}]
-    with db.engine.connect() as c:
-        assert c.execute(sa.select(db.t.portfolio.c.user_id).where(db.t.portfolio.c.id == pid)).scalar_one() == 1
+    assert got == [{"id": pid, "name": "My NPS", "items": [{"asset": "nps", "key": LIC, "amount": "600000"}]}]
+    udb = client.app.state.user_db()
+    with udb.engine.connect() as c:  # saved in the users database, not the market database
+        assert c.execute(sa.select(udb.t.portfolio.c.user_id).where(udb.t.portfolio.c.id == pid)).scalar_one() == 1
+    assert "portfolio" not in db.t._md.tables or not db.engine.connect().execute(sa.select(db.t.portfolio)).all()
 
     client.app.dependency_overrides[app_module.current_user] = lambda: 2  # someone else
+    client.app.dependency_overrides[app_module.optional_user] = lambda: 2
     assert client.get("/api/portfolios").json() == []
     assert client.delete(f"/api/portfolios/{pid}").status_code == 404
     client.app.dependency_overrides.clear()
 
     assert client.delete(f"/api/portfolios/{pid}").json() == {"deleted": pid}
     assert client.get("/api/portfolios").json() == []
+
+
+def test_portfolio_with_many_asset_classes_round_trips(env):
+    _, client = env
+    items = [{"asset": "mf", "key": "MFDSP:Flexi Cap Fund", "amount": "1000"}, {"asset": "stock", "key": "7", "amount": "2.50"},
+             {"asset": "crypto", "key": "BTC", "amount": "300"}]
+    client.post("/api/portfolios", json={"name": "Mixed", "items": items})
+    assert client.get("/api/portfolios").json()[0]["items"] == [{**items[0]}, {**items[1], "amount": "2.5"}, items[2]]
+    assert client.post("/api/portfolios", json={"name": "Bad", "items": [{"asset": "nft", "key": "x", "amount": 1}]}).status_code == 400
 
 
 @pytest.mark.parametrize("body", [{"name": "", "items": [{"scheme": LIC, "amount": 1}]}, {"name": "x", "items": []},

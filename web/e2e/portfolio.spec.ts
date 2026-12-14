@@ -4,7 +4,7 @@ const ICICI = "PFM007:SCHEME E - TIER I";
 const AXIS = "PFM013:SCHEME E - TIER I";
 const EXAMPLE = [{ scheme: LIC, amount: 600000 }, { scheme: ICICI, amount: 300000 }, { scheme: AXIS, amount: 100000 }];
 
-test.describe("My portfolio (look-through)", () => {
+test.describe("Portfolio X-ray (look-through)", () => {
   test("example portfolio: totals, rows and per-fund split match the API", async ({ page, request, errors }) => {
     await page.goto("/portfolio");
     await page.getByRole("button", { name: "Try an example" }).click();
@@ -70,7 +70,7 @@ test.describe("My portfolio (look-through)", () => {
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByRole("status")).toContainText(name);
     const saved = (await (await request.get("/api/portfolios")).json()).find((p: { name: string }) => p.name === name);
-    expect(saved.items).toEqual([{ scheme: LIC, amount: "250000" }]);
+    expect(saved.items).toEqual([{ asset: "nps", key: LIC, amount: "250000" }]);
     await page.reload();
     await page.getByTestId("saved-pf").filter({ hasText: name }).getByRole("button", { name, exact: true }).click();
     await expect(page.getByLabel("Amount 1")).toHaveValue("250000");

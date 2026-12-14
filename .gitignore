@@ -10,3 +10,5 @@ web/.next/
 .claude/settings.local.json
 web/out/
 web/next-env.d.ts
+deploy/.env
+backups/

@@ -1,0 +1,4 @@
+# crontab -e on the server (times are the server's; set it to Asia/Kolkata with: sudo timedatectl set-timezone Asia/Kolkata)
+# Nightly update at 22:00, backup at 23:30 (keeps 14 days), from the repo folder.
+0 22 * * *  cd $HOME/NPS-Tracker/deploy && docker compose -f docker-compose.hosted.yml run --rm app nps run daily >> $HOME/nps-cron.log 2>&1
+30 23 * * * cd $HOME/NPS-Tracker/deploy && docker compose -f docker-compose.hosted.yml run --rm app nps backup --to /app/backups >> $HOME/nps-cron.log 2>&1

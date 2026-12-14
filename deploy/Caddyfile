@@ -1,0 +1,12 @@
+# Caddy: free automatic HTTPS (Let's Encrypt) for the DuckDNS name, then passes requests to the app.
+{$NPS_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8000
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+}

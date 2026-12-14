@@ -1,0 +1,30 @@
+# Hosted site: the app + Caddy (HTTPS). Run from the repo's deploy/ folder:
+#   docker compose -f docker-compose.hosted.yml up -d --build
+# Nightly data update (cron on the server, 22:00 IST):
+#   docker compose -f docker-compose.hosted.yml run --rm app nps run daily
+services:
+  app:
+    build: ..
+    env_file: .env
+    environment:
+      - NPS_INBOX=/app/inbox
+      - TZ=Asia/Kolkata
+    volumes:
+      - ../data:/app/data        # nps.db (market data) and users.db (accounts, saved work) live here, outside the container
+      - ../inbox:/app/inbox
+      - ../backups:/app/backups
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - NPS_DOMAIN=${NPS_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+    restart: unless-stopped
+volumes:
+  caddy_data: {}

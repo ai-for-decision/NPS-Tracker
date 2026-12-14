@@ -16,6 +16,10 @@ RUNS_LOG = REPORTS_DIR / "runs.log"
 MIGRATIONS_DIR = ROOT / "db" / "migrations"
 
 DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'nps.db'}")
+# Users' own data (accounts, sessions, saved portfolios, screens, watchlists, admin history) lives in a SEPARATE
+# database: market data can then be refreshed or replaced wholesale without ever touching anyone's saved work.
+USER_DATABASE_URL = os.environ.get("USER_DATABASE_URL", f"sqlite:///{DATA_DIR / 'users.db'}")
+USER_MIGRATIONS_DIR = ROOT / "db" / "user_migrations"
 
 # Politeness (CLAUDE.md rule 7): at most 1 request every 2 s per host.
 MIN_SECONDS_PER_HOST = 2.0

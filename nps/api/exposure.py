@@ -13,15 +13,20 @@ from datetime import date
 from decimal import Decimal
 
 import sqlalchemy as sa
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
+from nps import assets
+from nps.api import refdata
 from nps.api.analytics import in_universe
+from nps.api.auth import current_user, optional_user
+from nps.api.cache import memo
 from nps.api.holdings import category
 from nps.compute.lookthrough import concentration, exposures
 from nps.compute.overlap import Holding, overlap
 from nps.compute.sectors import SectorBook
-from nps.db import DB
+from nps.db import DB, UserDB
 from nps.sources.amfi_mcap import class_for_month
+from nps.users import store
 
 SECURITY = ("equity", "preference", "reit_invit", "mf_unit", "unclassified", "foreign_equity", "foreign_fund")
 
@@ -34,17 +39,13 @@ def _f(x, dp=4):
     return None if x is None else float(round(Decimal(x), dp))
 
 
-def router(db_dep, current_user) -> APIRouter:
-    r = APIRouter(prefix="/api")
-
-    # ------------------------------------------------------------------ company search
-    @r.get("/company/search")
-    def search(q: str = "", universe: str = "nps", limit: int = 20, db: DB = Depends(db_dep)):
+def _search_index(db: DB, version: str, universe: str) -> list[dict]:
+    """Every security any fund in the universe holds, with its latest-month holders and value. Built once per data
+    version (one pass over the holdings), then each search is a scan of ~2,000 small rows in memory."""
+    def build():
         t = db.t
         m = t.mart_holding_change
-        words = [w for w in q.lower().split() if w]
         with db.engine.connect() as c:
-            latest = c.execute(sa.select(sa.func.max(m.c.month))).scalar()
             rows = c.execute(
                 sa.select(t.instrument.c.instrument_id, t.instrument.c.name, t.instrument.c.isin, t.instrument.c.industry,
                           t.instrument.c.asset_type, m.c.scheme_key, m.c.month, m.c.v_paise)
@@ -54,21 +55,37 @@ def router(db_dep, current_user) -> APIRouter:
         for x in rows:
             if not in_universe(x.scheme_key, universe):
                 continue
-            hay = f"{x.name} {x.isin} {x.industry or ''}".lower()
-            if words and not all(w in hay for w in words):
-                continue
             a = agg.setdefault(x.instrument_id, {"instrument_id": x.instrument_id, "name": x.name, "isin": x.isin,
                                                  "industry": x.industry, "category": category(x.asset_type, x.name),
-                                                 "schemes": set(), "value": 0, "last_month": None})
+                                                 "schemes": set(), "value": 0, "last_month": None,
+                                                 "hay": f"{x.name} {x.isin} {x.industry or ''}".lower()})
             mo = _d(x.month)
             if a["last_month"] is None or mo > a["last_month"]:
                 a["last_month"], a["schemes"], a["value"] = mo, set(), 0
             if mo == a["last_month"]:
                 a["schemes"].add(x.scheme_key)
                 a["value"] += x.v_paise
-        out = sorted(agg.values(), key=lambda a: -a["value"])[: max(1, min(limit, 100))]
-        return [{**{k: v for k, v in a.items() if k not in ("schemes", "value")}, "holders": len(a["schemes"]),
-                 "value": a["value"] / 100} for a in out]
+        out = [{**{k: v for k, v in a.items() if k not in ("schemes", "value", "hay")}, "holders": len(a["schemes"]),
+                "value": a["value"] / 100, "_hay": a["hay"]} for a in agg.values()]
+        return sorted(out, key=lambda a: -a["value"])
+    return memo("company_search", version, build, db.url, universe)
+
+
+def router(db_dep) -> APIRouter:
+    r = APIRouter(prefix="/api")
+
+    # ------------------------------------------------------------------ company search
+    @r.get("/company/search")
+    def search(request: Request, q: str = "", universe: str = "nps", limit: int = 20, db: DB = Depends(db_dep)):
+        words = [w for w in q.lower().split() if w][:8]
+        index = _search_index(db, request.app.state.version(), universe if universe in ("nps", "mf", "all") else "nps")
+        out = []
+        for a in index:  # already sorted by value, biggest holding first
+            if all(w in a["_hay"] for w in words):
+                out.append({k: v for k, v in a.items() if k != "_hay"})
+                if len(out) >= max(1, min(limit, 100)):
+                    break
+        return out
 
     # ------------------------------------------------------------------ company view
     @r.get("/company/{instrument_id}")
@@ -143,84 +160,100 @@ def router(db_dep, current_user) -> APIRouter:
             "totals": totals, "like_for_like": like, "common_schemes": sorted(common), "schemes": schemes,
         }
 
-    # ------------------------------------------------------------------ saved portfolios (user-owned)
+    # ------------------------------------------------------------------ saved portfolios (user-owned, users database)
+    def udb(request: Request) -> UserDB:
+        return request.app.state.user_db()
+
     @r.get("/portfolios")
-    def list_portfolios(db: DB = Depends(db_dep), user: int = Depends(current_user)):
-        p = db.t.portfolio
-        with db.engine.connect() as c:
-            rows = c.execute(sa.select(p).where(p.c.user_id == user).order_by(p.c.name)).all()
-        return [{"id": x.id, "name": x.name, "items": json.loads(x.input_json)} for x in rows]
+    def list_portfolios(u: UserDB = Depends(udb), user: int | None = Depends(optional_user)):
+        if user is None:
+            return []
+        return [{"id": x["id"], "name": x["name"], "items": [assets.normalise_item(i) for i in x["data"]]}
+                for x in store.list_portfolios(u, user)]
 
     @r.post("/portfolios")
-    def save_portfolio(body: dict, db: DB = Depends(db_dep), user: int = Depends(current_user)):
-        name, items = (body.get("name") or "").strip(), body.get("items")
-        if not name or not isinstance(items, list) or not items:
+    def save_portfolio(body: dict, u: UserDB = Depends(udb), user: int = Depends(current_user)):
+        name = (body.get("name") or "").strip()[:100]
+        try:
+            items = assets.normalise_items(body.get("items"))
+        except assets.ItemError as e:
+            raise HTTPException(400, str(e)) from None
+        if not name:
             raise HTTPException(400, "name and at least one item are required")
-        clean = []
-        for it in items:
-            try:
-                amt = Decimal(str(it["amount"]))
-            except Exception:
-                raise HTTPException(400, f"bad amount in {it}") from None
-            if amt <= 0 or not it.get("scheme"):
-                raise HTTPException(400, "every item needs a scheme and a positive amount")
-            clean.append({"scheme": it["scheme"], "amount": str(amt)})
-        p = db.t.portfolio
-        with db.engine.begin() as c:
-            existing = c.execute(sa.select(p.c.id).where(p.c.user_id == user, p.c.name == name)).scalar()
-            vals = dict(input_json=json.dumps(clean), updated_at=sa.func.current_timestamp())
-            if existing:
-                c.execute(p.update().where(p.c.id == existing).values(**vals))
-                return {"id": existing}
-            return {"id": c.execute(p.insert().values(user_id=user, name=name, **vals)).inserted_primary_key[0]}
+        return {"id": store.save_portfolio(u, user, name, items)}
 
     @r.delete("/portfolios/{pid}")
-    def delete_portfolio(pid: int, db: DB = Depends(db_dep), user: int = Depends(current_user)):
-        p = db.t.portfolio
-        with db.engine.begin() as c:
-            n = c.execute(p.delete().where(p.c.id == pid, p.c.user_id == user)).rowcount
-        if not n:
+    def delete_portfolio(pid: int, u: UserDB = Depends(udb), user: int = Depends(current_user)):
+        if not store.delete_portfolio(u, user, pid):
             raise HTTPException(404)
         return {"deleted": pid}
 
-    # ------------------------------------------------------------------ look-through
+    # ------------------------------------------------------------------ look-through (X-ray)
     @r.post("/lookthrough")
-    def lookthrough(body: dict, db: DB = Depends(db_dep)):
-        items = body.get("items") or []
+    def lookthrough(request: Request, body: dict, db: DB = Depends(db_dep)):
+        """X-ray of any mix of asset classes. Funds are looked through their disclosed holdings in ONE month for all
+        of them (never mixed): the month that covers the most of your money, latest on a tie. Anything that can't be
+        looked through (not loaded, a different month, an asset class without data yet) is listed with the reason,
+        never estimated."""
+        try:
+            items = assets.normalise_items(body.get("items"))
+        except assets.ItemError as e:
+            raise HTTPException(400, str(e)) from None
         months_n = max(1, min(int(body.get("months") or 6), 24))
-        amounts: dict[str, Decimal] = {}
+        version = request.app.state.version()
+        insts = refdata.instruments(db, version)
+        meta = refdata.scheme_meta(db, version)
+        loaded = refdata.loaded_months(db, version)
+        funds: dict[str, Decimal] = {}
+        direct: dict[int, Decimal] = {}
+        left_out: list[dict] = []
+        entered = Decimal(0)
         for it in items:
-            try:
-                a = Decimal(str(it.get("amount")))
-            except Exception:
-                raise HTTPException(400, "amounts must be numbers") from None
-            if a > 0 and it.get("scheme"):
-                amounts[it["scheme"]] = amounts.get(it["scheme"], Decimal(0)) + a
-        if not amounts:
-            raise HTTPException(400, "add at least one scheme with an amount")
+            a, k, amt = it["asset"], it["key"], Decimal(it["amount"])
+            entered += amt
+            cls = assets.REGISTRY[a]
+            if cls.how == assets.FUND:
+                funds[k] = funds.get(k, Decimal(0)) + amt
+            elif cls.how == assets.DIRECT and k.isdigit() and int(k) in insts:
+                direct[int(k)] = direct.get(int(k), Decimal(0)) + amt
+            elif cls.how == assets.DIRECT:
+                left_out.append({"asset": a, "key": k, "label": k, "amount": _f(amt, 2), "reason": "Unknown share: pick it from the company search."})
+            else:
+                left_out.append({"asset": a, "key": k, "label": k, "amount": _f(amt, 2), "reason": cls.note})
+        latest_of = {f: max((mo for mo, ks in loaded.items() if f in ks), default=None) for f in funds}
+        for f in [f for f, mo in latest_of.items() if mo is None]:
+            why = "Not a scheme we know." if f not in meta else "This fund's holdings haven't been loaded yet."
+            left_out.append({"asset": assets.asset_of_scheme(f), "key": f, "label": _label(meta, f), "amount": _f(funds.pop(f), 2), "reason": why})
+        best = None
+        if funds:  # the month covering the most money, latest on a tie
+            best = max(loaded, key=lambda mo: (sum((v for f, v in funds.items() if f in loaded[mo]), Decimal(0)), mo))
+            for f in [f for f in funds if f not in loaded[best]]:
+                left_out.append({"asset": assets.asset_of_scheme(f), "key": f, "label": _label(meta, f), "amount": _f(funds.pop(f), 2),
+                                 "reason": f"Its holdings are for {latest_of[f]:%b %Y}; the rest of your funds are for {best:%b %Y}, "
+                                           "and months are never mixed."})
+        if not funds and not direct:
+            return {"months": [], "note": "nothing here can be looked through yet", "not_included": left_out,
+                    "entered_total": _f(entered, 2),
+                    "loaded_months": {f: sorted(mo.isoformat() for mo, ks in loaded.items() if f in ks) for f in latest_of}}
+        if best is None:  # shares only: show the latest month any fund is loaded, for the dates
+            best = max(loaded) if loaded else date.today().replace(day=1)
+        common = sorted(mo for mo, ks in loaded.items() if mo <= best and set(funds) <= ks)[-months_n:] or [best]
+        amounts = {**funds, **{f"stock:{i}": v for i, v in direct.items()}}
         total = sum(amounts.values())
         t = db.t
         m = t.mart_holding_change
         with db.engine.connect() as c:
-            loaded = defaultdict(set)
-            for x in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)):
-                loaded[_d(x.month)].add(x.scheme_key)
-            common = sorted(mo for mo, ks in loaded.items() if set(amounts) <= ks)[-months_n:]
-            if not common:
-                missing = {s: sorted(mo.isoformat() for mo, ks in loaded.items() if s in ks) for s in amounts}
-                return {"months": [], "note": "no month in which every chosen scheme is loaded", "loaded_months": missing}
             rows = c.execute(sa.select(m.c.scheme_key, m.c.month, m.c.instrument_id, m.c.w_e6)
-                             .where(m.c.scheme_key.in_(list(amounts)), m.c.month.in_(common))).all()
-            insts = {x.instrument_id: x for x in c.execute(sa.select(t.instrument))}
-            meta = {x.scheme_key: x for x in c.execute(
-                sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
-                .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
-            cap_period, caps = class_for_month(c, t, common[-1])
-            book = SectorBook(c, t)
+                             .where(m.c.scheme_key.in_(list(funds)), m.c.month.in_(common))).all() if funds else []
+        cap_period, caps = refdata.cap_classes(db, version, common[-1])
+        book = refdata.sector_book(db, version)
         w: dict[date, dict[str, dict[int, Decimal]]] = defaultdict(lambda: defaultdict(dict))
         for x in rows:
             if x.w_e6:
                 w[_d(x.month)][x.scheme_key][x.instrument_id] = Decimal(x.w_e6) / 1_000_000
+        for mo in common:  # a share you hold yourself is 100% that share, every month
+            for i in direct:
+                w[mo][f"stock:{i}"][i] = Decimal(100)
         by_month = {mo: exposures(amounts, w[mo]) for mo in common}
         latest = common[-1]
         ex = by_month[latest]
@@ -239,7 +272,7 @@ def router(db_dep, current_user) -> APIRouter:
                 r_ = by_month[mo].get(i, {}).get("rupees", Decimal(0))
                 hist.append({"month": mo.isoformat(), "rupees": _f(r_, 2), "pct": _f(r_ / total * 100, 4)})
             holdings.append({**label(i), "rupees": _f(e["rupees"], 2), "pct": _f(e["rupees"] / total * 100, 4),
-                             "by_scheme": [{"scheme": s, "pf": (meta[s].short_name if s in meta else s), "rupees": _f(v, 2)}
+                             "by_scheme": [{"scheme": s, "pf": _pf(meta, insts, s), "rupees": _f(v, 2)}
                                            for s, v in sorted(e["by_scheme"].items(), key=lambda kv: -kv[1])],
                              "history": hist})
         mix = defaultdict(Decimal)
@@ -257,7 +290,7 @@ def router(db_dep, current_user) -> APIRouter:
         sec_pcts = [Decimal(str(h["pct"])) for h in holdings if h["isin"]]
         conc = concentration(sec_pcts)
         pairs = []
-        keys = sorted(amounts)
+        keys = sorted(funds)
         for a_i, a in enumerate(keys):
             for b in keys[a_i + 1:]:
                 ha = [Holding(i, "", insts[i].isin, insts[i].asset_type, v) for i, v in w[latest][a].items() if i in insts]
@@ -267,8 +300,12 @@ def router(db_dep, current_user) -> APIRouter:
                               "b_pf": meta[b].short_name if b in meta else b, "overlap_w": _f(ov["overlap_w"], 2), "common": ov["common"]})
         return {
             "months": [mo.isoformat() for mo in common], "latest": latest.isoformat(), "total": _f(total, 2),
-            "schemes": [{"scheme": s, "pf": (meta[s].short_name if s in meta else s), "family": meta[s].family if s in meta else "",
-                         "amount": _f(a, 2), "share": _f(a / total * 100, 2)} for s, a in amounts.items()],
+            "entered_total": _f(entered, 2), "covered_pct": _f(total / entered * 100, 2) if entered else None,
+            "not_included": left_out,
+            "schemes": [{"scheme": s, "pf": _pf(meta, insts, s), "family": _family(meta, insts, s),
+                         "asset": "stock" if s.startswith("stock:") else assets.asset_of_scheme(s),
+                         "amount": _f(a, 2), "share": _f(a / total * 100, 2),
+                         "latest_loaded": None if s.startswith("stock:") else latest_of[s].isoformat()} for s, a in amounts.items()],
             "holdings": holdings, "mix": {k: _f(v, 4) for k, v in mix.items()},
             "sector_mix": {k: _f(v, 4) for k, v in sorted(sector_mix.items(), key=lambda kv: -kv[1])}, "cap_list_period": cap_period,
             "concentration": {"top10": _f(conc["top10"], 2), "hhi": _f(conc["hhi"], 1), "companies": conc["count"]},
@@ -276,3 +313,21 @@ def router(db_dep, current_user) -> APIRouter:
         }
 
     return r
+
+
+def _label(meta, key: str) -> str:
+    x = meta.get(key)
+    return f"{x.short_name or x.name} · {x.family}" if x else key
+
+
+def _pf(meta, insts, key: str) -> str:
+    if key.startswith("stock:"):
+        return "Held directly"
+    return (meta[key].short_name or meta[key].name) if key in meta else key
+
+
+def _family(meta, insts, key: str) -> str:
+    if key.startswith("stock:"):
+        i = insts.get(int(key[6:]))
+        return i.name if i else key
+    return meta[key].family if key in meta else ""

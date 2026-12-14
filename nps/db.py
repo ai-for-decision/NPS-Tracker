@@ -28,17 +28,22 @@ def make_engine(url: str | None = None) -> sa.Engine:
             cur.execute("PRAGMA journal_mode=WAL")
             cur.execute("PRAGMA foreign_keys=ON")
             cur.execute("PRAGMA busy_timeout=10000")
+            # Speed: in WAL mode NORMAL is still crash-safe (a power cut can lose only the last commit, never corrupt).
+            cur.execute("PRAGMA synchronous=NORMAL")
+            cur.execute("PRAGMA cache_size=-32768")      # 32 MB page cache per connection
+            cur.execute("PRAGMA mmap_size=268435456")    # read the file through memory mapping (up to 256 MB)
+            cur.execute("PRAGMA temp_store=MEMORY")
             cur.close()
 
     return engine
 
 
-def upgrade(url: str | None = None) -> None:
+def upgrade(url: str | None = None, migrations_dir=None) -> None:
     from alembic import command
     from alembic.config import Config
 
     cfg = Config(str(config.ROOT / "alembic.ini"))
-    cfg.set_main_option("script_location", str(config.MIGRATIONS_DIR))
+    cfg.set_main_option("script_location", str(migrations_dir or config.MIGRATIONS_DIR))
     if url:
         cfg.set_main_option("sqlalchemy.url", url)
     command.upgrade(cfg, "head")
@@ -47,14 +52,35 @@ def upgrade(url: str | None = None) -> None:
 class DB:
     """Engine plus reflected tables: db.t.nav_daily, db.t.variant, ..."""
 
+    migrations_dir = None  # None = market migrations (db/migrations)
+
     def __init__(self, url: str | None = None, migrate: bool = True) -> None:
-        self.url = url or config.DATABASE_URL
+        self.url = url or self.default_url()
         if migrate:
-            upgrade(self.url)
+            upgrade(self.url, self.migrations_dir)
         self.engine = make_engine(self.url)
         md = sa.MetaData()
         md.reflect(self.engine)
         self.t = _Tables(md)
+
+    @staticmethod
+    def default_url() -> str:
+        return config.DATABASE_URL
+
+
+class UserDB(DB):
+    """The users' database: accounts, sessions, saved portfolios/screens/watchlists, admin history.
+
+    Kept apart from market data so a data refresh (which may replace nps.db wholesale) never touches saved work.
+    """
+
+    migrations_dir = config.USER_MIGRATIONS_DIR
+
+    @staticmethod
+    def default_url() -> str:
+        if config.USER_DATABASE_URL == config.DATABASE_URL:
+            raise RuntimeError("USER_DATABASE_URL must point to a different database from DATABASE_URL")
+        return config.USER_DATABASE_URL
 
 
 class _Tables:
@@ -80,3 +106,13 @@ def get_db(url: str | None = None) -> DB:
 @lru_cache(maxsize=4)
 def _get_db(url: str | None) -> DB:
     return DB(url)
+
+
+def get_user_db(url: str | None = None) -> UserDB:
+    with _lock:
+        return _get_user_db(url)
+
+
+@lru_cache(maxsize=4)
+def _get_user_db(url: str | None) -> UserDB:
+    return UserDB(url)

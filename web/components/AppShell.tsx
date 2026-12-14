@@ -4,20 +4,23 @@ import { ReactNode, createContext, useContext, useEffect, useState } from "react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NumMode } from "@/lib/money";
+import { atLeast, signInHref, signOut, type Me, type Role } from "@/lib/me";
+import { Menu } from "@/components/ui";
 
-interface AppState { mode: NumMode; setMode: (m: NumMode) => void; dark: boolean; dataAsOf: string | null }
-const Ctx = createContext<AppState>({ mode: "in", setMode: () => {}, dark: false, dataAsOf: null });
+interface AppState { mode: NumMode; setMode: (m: NumMode) => void; dark: boolean; dataAsOf: string | null; me: Me | null }
+const Ctx = createContext<AppState>({ mode: "in", setMode: () => {}, dark: false, dataAsOf: null, me: null });
 export const useApp = () => useContext(Ctx);
 
-const LINKS = [
+const LINKS: { href: string; label: string; role?: Role }[] = [
   { href: "/", label: "Screener" },
   { href: "/tracker", label: "Holdings tracker" },
   { href: "/moves", label: "Biggest moves" },
   { href: "/analytics", label: "Overlap & metrics" },
   { href: "/company", label: "Company holders" },
-  { href: "/portfolio", label: "My portfolio" },
+  { href: "/portfolio", label: "Portfolio X-ray" },
   { href: "/scorecard", label: "Fund scorecard" },
-  { href: "/content", label: "Content studio" },
+  { href: "/content", label: "Content studio", role: "admin" },
+  { href: "/admin", label: "Admin", role: "editor" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -25,10 +28,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [mode, setModeState] = useState<NumMode>("in");
   const [dark, setDark] = useState(false);
   const [meta, setMeta] = useState<{ data_as_of: string | null; open_quarantine: number } | null>(null);
+  const [me, setMe] = useState<Me | null>(null);
   useEffect(() => {
     try { const v = localStorage.getItem("numMode"); if (v === "in" || v === "intl") setModeState(v); } catch {}
     setDark(document.documentElement.classList.contains("dark"));
     fetch("/api/meta").then((r) => r.json()).then(setMeta).catch(() => {});
+    fetch("/api/me").then((r) => r.json()).then(setMe).catch(() => {});
   }, []);
   const setMode = (m: NumMode) => { setModeState(m); try { localStorage.setItem("numMode", m); } catch {} };
   const toggleTheme = () => {
@@ -39,7 +44,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
   const asOf = meta?.data_as_of ? new Date(meta.data_as_of + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : null;
   return (
-    <Ctx.Provider value={{ mode, setMode, dark, dataAsOf: meta?.data_as_of ?? null }}>
+    <Ctx.Provider value={{ mode, setMode, dark, dataAsOf: meta?.data_as_of ?? null, me }}>
       <div className="min-h-screen flex flex-col">
         <header className="sticky top-0 z-40 bg-surface/95 backdrop-blur border-b border-line">
           <div className="flex items-center gap-6 px-5 h-12">
@@ -48,7 +53,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               NPS Tracker
             </Link>
             <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Main">
-              {LINKS.map((l) => {
+              {LINKS.filter((l) => !l.role || atLeast(me, l.role)).map((l) => {
                 const on = l.href === "/" ? path === "/" : path.startsWith(l.href);
                 return (
                   <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
@@ -60,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
             <div className="ml-auto flex items-center gap-3 text-[12px] text-muted shrink-0">
               {asOf && <span className="hidden md:inline">Data as of <b className="text-fg font-medium">{asOf}</b></span>}
-              {meta && meta.open_quarantine > 0 && <span className="text-neg">{meta.open_quarantine} quarantined</span>}
+              {meta && meta.open_quarantine > 0 && atLeast(me, "editor") && <Link href="/admin?tab=files" className="text-neg">{meta.open_quarantine} held back</Link>}
               <div role="group" aria-label="Number format" className="inline-flex h-7 rounded-md border border-line bg-panel p-0.5">
                 {(["in", "intl"] as const).map((m) => (
                   <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
@@ -69,10 +74,31 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
               <button onClick={toggleTheme} aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
                 className="w-7 h-7 rounded-md border border-line hover:bg-panel inline-flex items-center justify-center">{dark ? "☀" : "☾"}</button>
+              {me?.mode === "google" && (me.user ? (
+                <Menu label="Your account" align="end" width="w-60" button={() => (
+                  <button className="inline-flex items-center gap-1.5 h-7 pl-0.5 pr-2 rounded-full border border-line hover:bg-panel text-fg" data-testid="account-button">
+                    {me.user!.picture ? <img src={me.user!.picture} alt="" referrerPolicy="no-referrer" className="w-6 h-6 rounded-full" />
+                      : <span className="w-6 h-6 rounded-full bg-accent text-accent-fg inline-flex items-center justify-center text-[11px] font-bold">{me.user!.name.slice(0, 1).toUpperCase()}</span>}
+                    <span className="max-w-[9rem] truncate">{me.user!.name.split(" ")[0]}</span>
+                  </button>)}>
+                  <div className="px-2 py-1.5 text-[12px]"><div className="font-medium text-fg truncate">{me.user.name}</div><div className="text-muted truncate">{me.user.email}</div>
+                    {me.user.role !== "member" && <div className="text-accent mt-0.5">{me.user.role}</div>}</div>
+                  <Link href="/account" className="block px-2 py-1.5 rounded hover:bg-panel text-fg text-[13px]">Your data &amp; privacy</Link>
+                  <button onClick={signOut} className="w-full text-left px-2 py-1.5 rounded hover:bg-panel text-fg text-[13px]">Sign out</button>
+                </Menu>
+              ) : (
+                <a href={signInHref(path)} className="btn btn-primary h-7 text-[12px]" data-testid="sign-in">Sign in with Google</a>
+              ))}
             </div>
           </div>
         </header>
         <main className="flex-1 min-w-0 px-5 py-5">{children}</main>
+        {me?.mode === "google" && (
+          <footer className="px-5 py-3 border-t border-line text-[12px] text-muted flex flex-wrap gap-x-4 gap-y-1">
+            <span>Numbers come from the funds&apos; own published portfolios and NPS Trust. Not investment advice.</span>
+            <Link href="/privacy" className="hover:text-fg underline">Privacy</Link>
+          </footer>
+        )}
       </div>
     </Ctx.Provider>
   );

@@ -227,3 +227,13 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - **Same on both:** NPS Trust (NAV, PDFs, PF links), Aditya Birla, Axis, DSP pension funds, AMFI answer; SBI, UTI, Kotak (bot checks), HDFC (403), Tata (502), Max Life (expired certificate) and NSE (timeouts) fail. Daily NAVs to 11 Dec, returns and holding changes computed in the cloud.
 - **Lost in the cloud only:** LIC Pension Fund (certificate chain: the site omits its intermediate certificate; the Mac's trust store fills it in, Linux does not), ICICI Pension Fund (403 from GitHub), and fund houses HSBC (timeout), Sundaram (timeout) and Union (connection refused), which all worked from the Mac on 10 Dec. Likely they refuse foreign or data-centre addresses; untested from an Indian server.
 - **Next:** decide hosting (operator); if an India server, run `nps doctor` there before moving the nightly job.
+
+## 2026-12-14: Ready to host: Google sign-in, users database, roles, admin, caching, any asset class in the X-ray (branch `hosting`)
+- **Users database** `data/users.db` (accounts, sessions, saved portfolios/screens/watchlists/alerts, admin history), own migrations; saved work moved from nps.db on first start (here: the "Tracker rules" screen).
+- **Google sign-in** (hosted mode, `NPS_AUTH=google`); local mode unchanged. Visitors browse and use the X-ray; saving needs an account; "Your data" page (download everything, delete account); privacy page.
+- **Admin page** `/admin`: status (runs, cache), held-back files (close with a reason), upload monthly files (same checks as the inbox), people and roles, change history with undo. Video tools hidden from non-admins on the hosted site.
+- **X-ray:** any mix of NPS schemes, mutual funds, shares held directly; crypto/gold/deposits saved but listed as not included; one unknown or out-of-month fund no longer blocks the result.
+- **Speed (real data, TestClient):** repeat calls ~1 ms (were 5–120 ms); screener 708 KB → 70 KB gzip; company search 48 → 1 ms; X-ray 15 → 9 ms.
+- **Deploy kit:** `deploy/` (Compose with Caddy, env template, cron), `nps backup --to`, `docs/hosting.md` (exact checklist).
+- **Tests:** pytest 463 passed (35 new: sign-in flow incl. bad answers, sessions, roles, cross-site refusal, operator tools hidden, delete/export, audit + undo, cache HIT/304/gzip/invalidation, never caching personal answers, legacy move, X-ray month choice, shares held directly, crypto left out). Browser: local and hosted (simulated Google answer / admin session) checked by hand.
+- **Not tested:** real Google, Oracle, DuckDNS, Caddy; the image on Arm.

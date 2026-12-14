@@ -7,14 +7,25 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 import sqlalchemy as sa
-from fastapi import Depends, FastAPI, HTTPException
+import asyncio
+import logging
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from nps import config
+from nps import assets, config
+from nps.api.auth import OriginGuard, current_user, get_viewer, optional_user  # noqa: F401  (current_user re-exported)
+from nps.api.cache import DataVersion, ResponseCache
+from nps.auth import AuthSettings
 from nps.compute.returns import PERIODS, display_pct
-from nps.db import DB, get_db
+from nps.db import DB, UserDB, get_db, get_user_db
+from nps.users import store
+
+log = logging.getLogger("nps.api")
 
 WEB_OUT = config.ROOT / "web" / "out"
 
@@ -23,9 +34,25 @@ def db_dep() -> DB:
     return get_db()
 
 
-def current_user() -> int:
-    """v0: the single local user. Later: read the session. Nothing else should change."""
-    return 1
+def user_db_dep() -> UserDB:
+    return get_user_db()
+
+
+# Market endpoints whose GET answers depend only on the data (never on who asks): cached until the data changes.
+CACHEABLE = ("/api/meta", "/api/screener", "/api/holdings/schemes", "/api/tracker", "/api/popup", "/api/moves",
+             "/api/mf/pending", "/api/analytics", "/api/overlap", "/api/company", "/api/scores", "/api/assets")
+# Opened first after every start and data change, so the first visitor never waits.
+WARM = ("/api/meta", "/api/screener", "/api/holdings/schemes", "/api/moves", "/api/analytics", "/api/assets")
+
+
+class _ImmutableStatic(StaticFiles):
+    """Next.js puts a content hash in every file name under /_next/static: browsers may keep them for a year."""
+
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        if resp.status_code == 200 and path.startswith("static/"):
+            resp.headers["cache-control"] = "public, max-age=31536000, immutable"
+        return resp
 
 
 def _d(x) -> date | None:
@@ -45,8 +72,17 @@ class _PathCORS(CORSMiddleware):
         return await super().__call__(scope, receive, send)
 
 
-def create_app(db_factory=db_dep) -> FastAPI:
-    app = FastAPI(title="NPS Tracker API", docs_url="/api/docs", openapi_url="/api/openapi.json")
+def create_app(db_factory=db_dep, user_db_factory=user_db_dep, auth: AuthSettings | None = None) -> FastAPI:
+    auth = auth or AuthSettings.from_env()
+    app = FastAPI(title="NPS Tracker API", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=_lifespan)
+    app.state.auth, app.state.user_db, app.state.db = auth, user_db_factory, db_factory
+    app.state.version = DataVersion(db_factory)
+    from nps.api.auth import router as auth_router
+
+    app.include_router(auth_router())
+    from nps.api.admin import router as admin_router
+
+    app.include_router(admin_router())
     from nps.api.holdings import router as holdings_router
 
     app.include_router(holdings_router(db_factory))
@@ -55,7 +91,7 @@ def create_app(db_factory=db_dep) -> FastAPI:
     app.include_router(analytics_router(db_factory))
     from nps.api.exposure import router as exposure_router
 
-    app.include_router(exposure_router(db_factory, current_user))
+    app.include_router(exposure_router(db_factory))
     from nps.api.content import router as content_router
 
     app.include_router(content_router(db_factory))
@@ -69,6 +105,12 @@ def create_app(db_factory=db_dep) -> FastAPI:
     from nps.api.scores import router as scores_router
 
     app.include_router(scores_router(db_factory))
+
+    @app.get("/api/assets")
+    def asset_classes():
+        """Asset classes a portfolio can hold, and which ones the X-ray can look through today."""
+        return assets.public_list()
+
 
     @app.get("/api/meta")
     def meta(db: DB = Depends(db_factory)):
@@ -168,38 +210,26 @@ def create_app(db_factory=db_dep) -> FastAPI:
         return {"as_of": as_of, "rank_change_vs": prev, "rows": rows}
 
     @app.get("/api/screens")
-    def list_screens(page: str = "screener", db: DB = Depends(db_factory), user: int = Depends(current_user)):
-        s = db.t.saved_screen
-        with db.engine.connect() as c:
-            rs = c.execute(sa.select(s).where(s.c.user_id == user, s.c.page == page).order_by(s.c.name)).all()
-        return [{"id": r.id, "name": r.name, "rule": json.loads(r.rule_json)} for r in rs]
+    def list_screens(page: str = "screener", udb: UserDB = Depends(user_db_factory), user: int | None = Depends(optional_user)):
+        if user is None:
+            return []
+        return [{"id": x["id"], "name": x["name"], "rule": x["data"]} for x in store.list_screens(udb, user, page=page)]
 
     @app.post("/api/screens")
-    def save_screen(body: dict, db: DB = Depends(db_factory), user: int = Depends(current_user)):
-        name, page, rule = body.get("name"), body.get("page", "screener"), body.get("rule")
-        if not name or not isinstance(rule, dict):
+    def save_screen(body: dict, udb: UserDB = Depends(user_db_factory), user: int = Depends(current_user)):
+        name, page, rule = (body.get("name") or "").strip()[:100], (body.get("page") or "screener")[:40], body.get("rule")
+        if not name or not isinstance(rule, dict) or len(str(rule)) > 20_000:
             raise HTTPException(400, "name and rule are required")
-        s = db.t.saved_screen
-        with db.engine.begin() as c:
-            existing = c.execute(sa.select(s.c.id).where(s.c.user_id == user, s.c.page == page, s.c.name == name)).scalar()
-            vals = dict(rule_json=json.dumps(rule), updated_at=sa.func.current_timestamp())
-            if existing:
-                c.execute(s.update().where(s.c.id == existing).values(**vals))
-                return {"id": existing}
-            new_id = c.execute(s.insert().values(user_id=user, page=page, name=name, **vals)).inserted_primary_key[0]
-        return {"id": new_id}
+        return {"id": store.save_screen(udb, user, name, rule, page=page)}
 
     @app.delete("/api/screens/{screen_id}")
-    def delete_screen(screen_id: int, db: DB = Depends(db_factory), user: int = Depends(current_user)):
-        s = db.t.saved_screen
-        with db.engine.begin() as c:
-            n = c.execute(s.delete().where(s.c.id == screen_id, s.c.user_id == user)).rowcount
-        if not n:
+    def delete_screen(screen_id: int, udb: UserDB = Depends(user_db_factory), user: int = Depends(current_user)):
+        if not store.delete_screen(udb, user, screen_id):
             raise HTTPException(404)
         return {"deleted": screen_id}
 
     if WEB_OUT.exists():
-        app.mount("/_next", StaticFiles(directory=WEB_OUT / "_next"), name="next")
+        app.mount("/_next", _ImmutableStatic(directory=WEB_OUT / "_next"), name="next")
 
         @app.get("/{path:path}", include_in_schema=False)
         def web(path: str):
@@ -207,13 +237,53 @@ def create_app(db_factory=db_dep) -> FastAPI:
                 raise HTTPException(404)
             f = (WEB_OUT / path).resolve()
             if WEB_OUT in f.parents and f.is_file():
-                return FileResponse(f)
+                return FileResponse(f, headers=_page_cache(f))
             for cand in (WEB_OUT / f"{path}.html", WEB_OUT / path / "index.html"):
                 if cand.resolve().is_file() and WEB_OUT in cand.resolve().parents:
-                    return FileResponse(cand)
-            return FileResponse(WEB_OUT / "index.html")
+                    return FileResponse(cand, headers=_page_cache(cand))
+            return FileResponse(WEB_OUT / "index.html", headers=_page_cache(WEB_OUT / "index.html"))
 
+    # Outermost first: cache (answers repeat requests before anything else runs), then the hosted-mode guard,
+    # then compression for everything the cache doesn't hold.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
+    app.add_middleware(OriginGuard, settings=auth)
+    app.add_middleware(ResponseCache, version=app.state.version, allow=CACHEABLE, registry=app.state)
     return app
+
+
+def _page_cache(f) -> dict:
+    # HTML must be re-checked each visit (it names the current JS bundle); other root files can be kept a day.
+    return {"cache-control": "no-cache"} if f.suffix == ".html" else {"cache-control": "public, max-age=86400"}
+
+
+@asynccontextmanager
+async def _lifespan(app: FastAPI):
+    def prepare():
+        udb, mdb = app.state.user_db(), app.state.db()
+        try:
+            moved = store.import_legacy(mdb, udb)
+            if moved and "skipped" not in moved:
+                log.warning("Moved saved work into the users database: %s", moved)
+            store.purge_expired_sessions(udb)
+        except Exception:  # housekeeping must never stop the site from starting
+            log.exception("users database housekeeping failed")
+
+    await asyncio.to_thread(prepare)
+    task = asyncio.get_running_loop().create_task(warm(app))
+    yield
+    task.cancel()
+
+
+async def warm(app: FastAPI) -> None:
+    """Compute the busiest answers once in the background, so the first visitor after a start finds them ready."""
+    import httpx
+
+    try:
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://warm") as c:
+            for path in WARM:
+                await c.get(path)
+    except Exception:
+        log.exception("cache warm-up failed")
 
 
 app = create_app()
