@@ -17,7 +17,7 @@ export async function answer(path: string, q: URLSearchParams, init?: RequestIni
       const { lookthrough } = await import("./xray.ts");
       return json(await lookthrough(JSON.parse(String(init?.body ?? "{}"))));
     }
-    if (method === "GET" && !/^\/api\/(me|portfolios|screens|admin)(\/|$)/.test(path)) {
+    if (method === "GET" && !/^\/api\/(me|portfolios|screens|admin\/(users|audit))(\/|$)/.test(path)) {
       try { return json(await marketGet(path, q)); } catch (e) { if (!(e instanceof NotFound)) throw e; }
     }
     // sign-in and saved work: Firebase (loaded only when a page needs it)

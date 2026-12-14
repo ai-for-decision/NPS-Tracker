@@ -10,6 +10,7 @@ Nothing here defines a number. Each file is either the API's own answer (fetched
 Layout (all JSON):
   manifest.json                      build time, data date, months per universe
   meta.json screener.json assets.json holdings-schemes.json mf-pending.json scores-options.json
+  admin-status.json admin-quarantine.json   recent data runs and held-back files (Admin page, read-only)
   scores/default.json  scores/<cat>/latest.json  scores/<cat>/<month>.json
   tracker/<hex scheme>/<month>.json  the 24-month tracker ending that month (shorter windows are exact slices)
   popup/<hex scheme>/<month>.json    {instrument_id: popup}
@@ -121,6 +122,10 @@ def build(out: Path, db_url: str | None = None, only: set[str] | None = None, lo
             pending.pop("inbox", None)  # a folder on the operator's Mac: meaningless on the public site
             w.json("mf-pending.json", pending)
             w.raw("scores/default.json", api("/api/scores"))
+            # the Admin page's read-only view of the data runs and held-back files (no people, no paths)
+            st = json.loads(api("/api/admin/status"))
+            w.json("admin-status.json", {k: st[k] for k in ("runs", "open_quarantine", "data_version")})
+            w.raw("admin-quarantine.json", api("/api/admin/quarantine"))
             for o in json.loads(api("/api/scores/options")):
                 w.raw(f"scores/{o['category']}/latest.json", api("/api/scores", category=o["category"]))
                 for mo in o["months"]:

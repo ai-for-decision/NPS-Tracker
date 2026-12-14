@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import ssl
+from pathlib import Path
 import time
 import urllib.robotparser
 from dataclasses import dataclass, field
@@ -28,6 +29,17 @@ class RobotsDisallowed(Exception):
     """robots.txt forbids this URL for our User-Agent."""
 
 
+
+INTERMEDIATES = Path(__file__).parent / "certs" / "intermediates.pem"
+
+
+def tls_context() -> ssl.SSLContext:
+    """The OS trust store (truststore) with our extra public intermediates added as trust anchors."""
+    ctx = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if INTERMEDIATES.exists():
+        ctx.load_verify_locations(cafile=str(INTERMEDIATES))
+    return ctx
+
 @dataclass
 class PoliteClient:
     min_interval: float = config.MIN_SECONDS_PER_HOST
@@ -43,14 +55,15 @@ class PoliteClient:
     _robots: dict[str, urllib.robotparser.RobotFileParser | None] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        # Verify TLS with the OS trust store: it completes chains that some PF sites
-        # serve incompletely (e.g. LIC), exactly as a browser would. Never verify=False.
+        # Verify TLS with the OS trust store, plus the public intermediate certificates some sources forget to
+        # send (nps/certs/intermediates.pem; e.g. LIC). macOS fetches those itself; Linux (GitHub's servers) doesn't.
+        # Never verify=False.
         self._client = httpx.Client(
             headers={"User-Agent": self.user_agent},
             timeout=self.timeout,
             follow_redirects=True,
             transport=self.transport,
-            verify=truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT),
+            verify=tls_context(),
         )
 
     # -- politeness -------------------------------------------------------

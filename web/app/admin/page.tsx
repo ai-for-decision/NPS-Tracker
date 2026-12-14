@@ -16,7 +16,7 @@ interface Held { id: number; source: string; reason: string; created_at: string;
 interface Change { id: number; at: string; actor: string; actor_email: string | null; action: string; target_type: string; target_id: string;
   before: Record<string, unknown> | null; after: Record<string, unknown> | null; note: string | null; undone_at: string | null; can_undo: boolean }
 
-type Tab = "status" | "files" | "upload" | "people" | "history";
+type Tab = "status" | "data" | "files" | "upload" | "people" | "history";
 
 async function call<T>(url: string, init?: RequestInit): Promise<T> {
   const r = await fetch(url, init);
@@ -32,27 +32,28 @@ function AdminInner() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab = (params.get("tab") as Tab) || (HOSTED ? "people" : "status");
+  const tab = (params.get("tab") as Tab) || (HOSTED ? "data" : "status");
   const setTab = (t: Tab) => router.replace(`${pathname}?tab=${t}`);
   if (!me) return null;
   if (!atLeast(me, "editor")) {
     return <div className="card p-6 max-w-lg">{me.signed_in ? "This page is for editors and admins." : <>Please <SignInLink next="/admin" className="text-accent underline">sign in</SignInLink> first.</>}</div>;
   }
   const isAdmin = atLeast(me, "admin");
-  // data runs, held-back files and uploads happen where the data is made (the Mac); online: people and history
+  // online, data updates run on GitHub's servers: the Data updates tab starts them and shows how they went
   const tabs: { value: Tab; label: string }[] = [
-    ...(HOSTED ? [] : [{ value: "status" as Tab, label: "Status" }, { value: "files" as Tab, label: "Held-back files" }, { value: "upload" as Tab, label: "Upload files" }]),
+    ...(HOSTED ? [{ value: "data" as Tab, label: "Data updates" }, { value: "files" as Tab, label: "Held-back files" }]
+      : [{ value: "status" as Tab, label: "Status" }, { value: "files" as Tab, label: "Held-back files" }, { value: "upload" as Tab, label: "Upload files" }]),
     ...(isAdmin ? [{ value: "people" as Tab, label: "People" }, { value: "history" as Tab, label: "Change history" }] : []),
   ];
-  if (HOSTED && !isAdmin) return <div className="card p-6 max-w-lg">Held-back files and uploads are handled in the app on the Mac.</div>;
   return (
     <div>
       <PageHeader title="Admin" subtitle="Data runs, held-back files, uploads, people and every change, with undo">
         <Segmented label="Section" value={tab} onChange={setTab} options={tabs} />
       </PageHeader>
-      {tab === "status" && <StatusTab />}
+      {tab === "status" && !HOSTED && <StatusTab />}
+      {tab === "data" && HOSTED && <DataUpdatesTab />}
       {tab === "files" && <FilesTab />}
-      {tab === "upload" && <UploadTab />}
+      {tab === "upload" && !HOSTED && <UploadTab />}
       {tab === "people" && isAdmin && <PeopleTab myId={me.user!.id} />}
       {tab === "history" && isAdmin && <HistoryTab />}
     </div>
@@ -97,6 +98,62 @@ function StatusTab() {
   );
 }
 
+const REPO = process.env.NEXT_PUBLIC_REPO || "ai-for-decision/NPS-Tracker";
+interface GhRun { created_at: string; status: string; conclusion: string | null; event: string; html_url: string }
+interface Pending { houses: { amc: string; page: string; why: string; waiting: number }[] }
+
+/** Online: data updates run on GitHub's servers every night at 22:00 IST; these buttons open the GitHub pages that
+ *  start one, take an uploaded file, or rebuild the site (a site with no server can't hold the key to do it itself). */
+function DataUpdatesTab() {
+  const { dataAsOf } = useApp();
+  const [runs] = useLoad<GhRun[]>("/api/admin/refresh-runs");
+  const [s] = useLoad<Status>("/api/admin/status");
+  const [pending] = useLoad<Pending>("/api/mf/pending");
+  const gh = (path: string) => `https://github.com/${REPO}/${path}`;
+  const actions = [
+    { title: "Update data now", href: gh("actions/workflows/refresh-data.yml"), body: "Runs the nightly update straight away (about 20–40 minutes, then the website rebuilds itself). On the page that opens, press “Run workflow”, then the green “Run workflow”." },
+    { title: "Upload a fund house's file", href: gh("upload/main/inbox"), body: "For fund houses that block automatic downloads. Drag the spreadsheet in, exactly as published, and press “Commit changes”. The next update checks and loads it." },
+    { title: "Rebuild the website", href: gh("actions/workflows/site.yml"), body: "Only needed if a rebuild failed. Press “Run workflow”, then the green “Run workflow”." },
+  ];
+  const result = (r: GhRun) => r.status !== "completed" ? "running" : r.conclusion === "success" ? "ok" : r.conclusion ?? "—";
+  const waiting = (pending?.houses ?? []).filter((h) => h.waiting > 0);
+  return (
+    <div className="space-y-4">
+      <Card title="Update the data">
+        <p className="text-[13px] text-muted mb-3">Data as of <b className="text-fg">{dataAsOf ?? "—"}</b>. The data updates itself every night at 22:00 IST on GitHub&apos;s servers; nothing needs a computer to be on. These buttons open GitHub: you need to be signed in to GitHub with access to this project.</p>
+        <div className="grid md:grid-cols-3 gap-3">{actions.map((a) => (
+          <a key={a.title} href={a.href} target="_blank" rel="noreferrer" className="card p-3 hover:border-accent block" data-testid="gh-action">
+            <div className="font-medium text-accent">{a.title} ↗</div><div className="text-[12px] text-muted mt-1">{a.body}</div></a>))}</div>
+      </Card>
+      <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <Card title="Last data updates" pad={false}>
+          <table className="dt" data-testid="gh-runs"><thead><tr><th className="l">Started</th><th className="l">How</th><th className="l">Result</th><th /></tr></thead>
+            <tbody>{(runs ?? []).map((r) => (
+              <tr key={r.html_url}><td className="l whitespace-nowrap">{when(r.created_at)}</td><td className="l">{r.event === "schedule" ? "nightly" : r.event === "workflow_dispatch" ? "by hand" : r.event}</td>
+                <td className={`l ${result(r) === "ok" ? "text-pos" : result(r) === "running" ? "text-warn" : "text-neg"}`}>{result(r)}</td>
+                <td className="l"><a className="text-accent" href={r.html_url} target="_blank" rel="noreferrer">details ↗</a></td></tr>))}</tbody></table>
+          {runs && runs.length === 0 && <Empty>No updates have run on GitHub yet.</Empty>}
+        </Card>
+        <Card title="Files to upload this month" pad={false}>
+          <div className="px-4 py-2 text-[13px] text-muted border-b border-line">Fund houses whose files can&apos;t be downloaded automatically and still have funds waiting.</div>
+          <table className="dt"><tbody>{waiting.map((h) => (
+            <tr key={h.amc}><td className="l"><a className="text-accent" href={h.page} target="_blank" rel="noreferrer">{h.amc} ↗</a><div className="text-[12px] text-muted">{h.why}</div></td>
+              <td className="num whitespace-nowrap">{h.waiting} waiting</td></tr>))}</tbody></table>
+          {pending && waiting.length === 0 && <Empty>Nothing waiting.</Empty>}
+        </Card>
+      </div>
+      {s && <Card title="What the last update did" pad={false}>
+        <table className="dt"><thead><tr><th className="l">Job</th><th className="l">Started</th><th className="l">Result</th><th className="l">Details</th></tr></thead>
+          <tbody>{s.runs.map((r) => (
+            <tr key={r.id}><td className="l">{r.job}</td><td className="l whitespace-nowrap">{when(r.started_at)}</td>
+              <td className={`l ${r.status === "ok" ? "text-pos" : r.status === "failed" ? "text-neg" : "text-warn"}`}>{r.status}</td>
+              <td className="l text-[12px] text-muted max-w-[32rem] truncate" title={JSON.stringify(r.summary)}>{Object.entries(r.summary).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.length : String(v)}`).join(" · ")}</td></tr>))}</tbody></table>
+        <div className="px-4 py-2 text-[12px] text-muted">{s.open_quarantine} file(s) held back: see the Held-back files tab.</div>
+      </Card>}
+    </div>
+  );
+}
+
 function FilesTab() {
   const [rows, err, load] = useLoad<Held[]>("/api/admin/quarantine");
   const [note, setNote] = useState<Record<number, string>>({});
@@ -110,16 +167,17 @@ function FilesTab() {
   };
   return (
     <Card title={`Held back: ${open.length} open`} pad={false}>
-      <div className="px-4 py-2 text-[13px] text-muted border-b border-line">A file is held back when it fails a check (empty file, changed layout, weights that don&apos;t add up). Closing one only records that someone looked at it and why; it never loads the file. To load data, fix the cause or upload the right file.</div>
+      <div className="px-4 py-2 text-[13px] text-muted border-b border-line">{HOSTED && <>As of the last data update. </>}A file is held back when it fails a check (empty file, changed layout, weights that don&apos;t add up). Closing one only records that someone looked at it and why; it never loads the file. To load data, fix the cause or upload the right file.</div>
       {msg && <div className="px-4 py-2 text-[13px] border-b border-line" role="status">{msg}</div>}
       <table className="dt" data-testid="held-files">
-        <thead><tr><th className="l">Source</th><th className="l">Why</th><th className="l">Since</th><th className="l">Close with a reason</th></tr></thead>
+        <thead><tr><th className="l">Source</th><th className="l">Why</th><th className="l">Since</th><th className="l">{HOSTED ? "Next step" : "Close with a reason"}</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.id} className={r.resolved_at ? "opacity-50" : ""}>
             <td className="l whitespace-nowrap">{r.source}{r.file && <div className="text-[11px] text-muted truncate max-w-[14rem]" title={r.file.url}>{r.file.url}</div>}</td>
             <td className="l text-[13px] max-w-[30rem]">{r.reason}</td>
             <td className="l whitespace-nowrap text-[12px]">{when(r.created_at)}</td>
-            <td className="l">{r.resolved_at ? <span className="text-[12px] text-muted">closed {when(r.resolved_at)}</span> : (
+            <td className="l">{r.resolved_at ? <span className="text-[12px] text-muted">closed {when(r.resolved_at)}</span> : HOSTED ? (
+              <span className="text-[12px] text-muted">Checked again in every nightly update; upload a corrected file if the fund house fixed it.</span>) : (
               <div className="flex gap-2"><input className="input w-56" placeholder="e.g. site sent an empty file" aria-label={`Reason for #${r.id}`}
                 value={note[r.id] ?? ""} onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} />
                 <button className="btn" disabled={!(note[r.id] ?? "").trim()} onClick={() => resolve(r)}>Close</button></div>)}</td>

@@ -1,20 +1,27 @@
-# Refresh the fund data on GitHub's servers instead of the Mac.
-# TRIAL FIRST: run it by hand (Actions tab -> "Refresh data" -> Run workflow) with "publish" left unticked.
-# It downloads the shared database, checks which fund websites answer GitHub's servers (nps doctor),
-# runs the normal daily update, and attaches the reports. Tick "publish" only once the trial looks right;
-# that replaces the shared database on the `data` branch. No schedule yet: add one after the trial.
+# The nightly data update, on GitHub's servers (nothing runs on anyone's computer).
+#   22:00 IST every night, or by hand: Actions -> "Refresh data" -> Run workflow (the website's Admin page links here).
+#   1. downloads the shared database (the `data` branch)
+#   2. checks which sources answer, then runs the normal daily update: NAVs, new monthly holdings (days 1-20 of a
+#      month, weekly after), and any files someone uploaded to the `inbox/` folder (fund houses that block downloads)
+#   3. if the update didn't crash: publishes the database back to the `data` branch, keeps the newly downloaded
+#      files as a zip in the project's Releases ("raw-YYYY-MM"; never in the code, so the repository stays small),
+#      and clears loaded files out of `inbox/`
+#   4. the "Publish website" workflow then rebuilds the site from the new data
+# A failed update never replaces the shared database.
 name: Refresh data
 
 on:
+  schedule:
+    - cron: "30 16 * * *"   # 22:00 IST
   workflow_dispatch:
     inputs:
       publish:
-        description: "Publish the refreshed database to the data branch"
+        description: "Publish the refreshed data (untick for a dry run)"
         type: boolean
-        default: false
+        default: true
 
 permissions:
-  contents: write   # only used when publish is ticked (pushes the data branch)
+  contents: write   # the data branch, the downloaded-files release, clearing loaded files from inbox/
 
 concurrency:
   group: refresh-data
@@ -27,6 +34,9 @@ jobs:
     env:
       TZ: Asia/Kolkata
       PYTHONUNBUFFERED: "1"
+      NPS_INBOX: ${{ github.workspace }}/inbox
+      PUBLISH: ${{ github.event_name == 'schedule' || inputs.publish }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,26 +50,24 @@ jobs:
       - name: Download the shared database
         run: uv run nps data pull
 
-      - name: Which fund websites answer from GitHub?
-        id: doctor
+      - name: Which sources answer from GitHub?
         run: |
           set +e
           uv run nps doctor > doctor.txt 2>&1
-          echo "exit=$?" >> "$GITHUB_OUTPUT"
           cat doctor.txt
           { echo "## Source check (nps doctor)"; echo '```'; cat doctor.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Daily update (same as `nps run daily` on the Mac)
+      - name: Daily update (NAVs, monthly holdings, uploaded files)
         id: daily
         run: |
           set +e
+          ls inbox 2>/dev/null | grep -v -E '^(README.md|processed|needs-attention)$' | sed 's/^/uploaded: /'
           uv run nps run daily > daily.txt 2>&1
-          # "ok" or "partial" (some sources missing, e.g. fund houses that need hand-downloaded files) can be
-          # published; "failed" (the job crashed) never is.
+          # "ok" or "partial" (some sources missing) can be published; "failed" (the job crashed) never is.
           status=$(grep -oE '^daily: (ok|partial|failed)' daily.txt | tail -1 | cut -d' ' -f2)
           echo "status=${status:-failed}" >> "$GITHUB_OUTPUT"
           cat daily.txt
-          { echo "## Daily update"; echo '```'; tail -n 60 daily.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "## Daily update: ${status:-failed}"; echo '```'; tail -n 60 daily.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Status after the update
         run: |
@@ -71,6 +79,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: refresh-reports
+          retention-days: 30
           path: |
             doctor.txt
             daily.txt
@@ -79,13 +88,36 @@ jobs:
           if-no-files-found: ignore
 
       - name: Publish the refreshed database
-        if: inputs.publish && (steps.daily.outputs.status == 'ok' || steps.daily.outputs.status == 'partial')
+        if: env.PUBLISH == 'true' && (steps.daily.outputs.status == 'ok' || steps.daily.outputs.status == 'partial')
         run: |
           uv run nps data publish
           echo "Published the refreshed database to the data branch." >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Keep the downloaded files (Releases, not the code)
+        if: env.PUBLISH == 'true' && (steps.daily.outputs.status == 'ok' || steps.daily.outputs.status == 'partial')
+        run: |
+          if [ -z "$(find data/raw -type f 2>/dev/null | head -1)" ]; then echo "No new files downloaded."; exit 0; fi
+          month=$(date -u +%Y-%m); stamp=$(date -u +%Y%m%dT%H%MZ)
+          n=$(find data/raw -type f | wc -l | tr -d ' ')
+          (cd data && zip -qr "../raw-$stamp.zip" raw)
+          gh release view "raw-$month" >/dev/null 2>&1 || gh release create "raw-$month" --latest=false \
+            --title "Downloaded files, $month" \
+            --notes "Every file the nightly update downloaded in $month, as fetched (data/raw/<source>/<month>/<sha256>.<ext>). The evidence behind the numbers (CLAUDE.md rule 3)."
+          gh release upload "raw-$month" "raw-$stamp.zip"
+          echo "Kept $n downloaded file(s) in release raw-$month (raw-$stamp.zip)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Clear loaded files out of inbox/
+        if: env.PUBLISH == 'true' && (steps.daily.outputs.status == 'ok' || steps.daily.outputs.status == 'partial')
+        run: |
+          rm -rf inbox/processed
+          git add -A inbox
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="nps-refresh" -c user.email="nps-refresh@users.noreply.github.com" \
+            commit -q -m "inbox: loaded files cleared; anything that needs attention is in inbox/needs-attention"
+          for i in 1 2 3; do git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done
+
       - name: Not published
-        if: inputs.publish && steps.daily.outputs.status == 'failed'
+        if: env.PUBLISH == 'true' && steps.daily.outputs.status == 'failed'
         run: |
           echo "The daily update failed, so the shared database was NOT replaced." | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1

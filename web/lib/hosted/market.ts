@@ -186,6 +186,7 @@ async function scores(q: Q) {
 const FILES: Record<string, string> = {
   "/api/meta": "meta.json", "/api/screener": "screener.json", "/api/assets": "assets.json",
   "/api/holdings/schemes": "holdings-schemes.json", "/api/mf/pending": "mf-pending.json", "/api/scores/options": "scores-options.json",
+  "/api/admin/status": "admin-status.json", "/api/admin/quarantine": "admin-quarantine.json", "/api/admin/refresh-runs": "refresh-runs.json",
 };
 
 /** The answer to a GET of `path` (no base path) with query `q`, as the API would give it. */
