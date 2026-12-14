@@ -1,4 +1,5 @@
 "use client";
+import { withBase } from "@/lib/base";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -313,7 +314,7 @@ export default function Screener() {
         <div className="sticky bottom-3 mt-3 card px-4 py-2 flex flex-wrap items-center gap-2 text-[13px]">
           <span className="text-muted">Compare ({compare.length}/4)</span>
           {compare.map((c) => <Pill key={c} onRemove={() => setCompare(compare.filter((x) => x !== c))}>{byCode.get(c)?.pf} · {byCode.get(c)?.label}</Pill>)}
-          <a className="ml-auto text-accent" href="/analytics">Compare holdings on Overlap & metrics →</a>
+          <a className="ml-auto text-accent" href={withBase("/analytics")}>Compare holdings on Overlap & metrics →</a>
         </div>
       )}
     </div>

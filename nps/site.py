@@ -19,6 +19,7 @@ Layout (all JSON):
   moves/<universe>/<month>.json      every move that month, unfiltered, biggest |flow| first
   analytics/<universe>/<month>.json  all funds of the universe that month, with the pairwise matrix
   similar/<hex scheme>/<month>.json  funds ranked by overlap with this one
+  holdings/<month>.json              {scheme: {aum, rows: [[instrument, market value]]}}, for comparing two funds
   xray/instruments.json xray/schemes.json xray/caps/<month>.json xray/w/<month>.json   the X-ray's inputs
 """
 
@@ -213,6 +214,19 @@ def build(out: Path, db_url: str | None = None, only: set[str] | None = None, lo
                     if x.w_e6:  # same filter as the API: a zero weight is not a holding
                         by_s[x.scheme_key].append([x.instrument_id, x.w_e6])
                 w.json(f"xray/w/{mo.isoformat()}.json", by_s)
+
+        if want("holdings"):
+            log("holdings for comparing two funds")
+            h = t.holding
+            for mo in uni_months["all"]:
+                aum = {x.scheme_key: x.aum_paise for x in c.execute(sa.select(t.scheme_month).where(t.scheme_month.c.month == mo))}
+                by_s = {k: {"aum": v, "rows": []} for k, v in sorted(aum.items())}
+                # same rows and order as the API's loader (nps/api/analytics.py _load): primary-key order
+                for x in c.execute(sa.select(h.c.scheme_key, h.c.instrument_id, h.c.market_value_paise).where(h.c.month == mo)
+                                   .order_by(h.c.scheme_key, h.c.instrument_id, h.c.leg)):
+                    if x.scheme_key in by_s:
+                        by_s[x.scheme_key]["rows"].append([x.instrument_id, x.market_value_paise])
+                w.json(f"holdings/{mo.isoformat()}.json", by_s)
 
         meta_doc = json.loads(api("/api/meta"))
         manifest = {

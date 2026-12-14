@@ -5,7 +5,7 @@ import { StockPicker } from "@/components/StockPicker";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useApp } from "@/components/AppShell";
-import { signInHref } from "@/lib/me";
+import { SignInLink } from "@/components/SignIn";
 import { monthLabel, pp, rupees, useNumMode } from "@/lib/money";
 import { MIX_COLOR, MIX_ORDER } from "@/lib/mix";
 import { BarList, Card, Caret, Empty, HoverCard, HowTo, InfoTip, PageHeader, Segmented, Stat } from "@/components/ui";
@@ -190,7 +190,7 @@ export default function PortfolioPage() {
           ) : (
             <div className="text-[13px]">
               <p className="text-muted mb-2">The X-ray works without an account. To keep a portfolio and open it on any device, sign in.</p>
-              <a href={signInHref("/portfolio")} onClick={keepDraft} className="btn btn-primary" data-testid="sign-in-to-save">Sign in with Google to save</a>
+              <SignInLink next="/portfolio" onClick={keepDraft} className="btn btn-primary" data-testid="sign-in-to-save">Sign in with Google to save</SignInLink>
             </div>
           )}
           {msg && <div className="text-[12px] text-muted mt-1.5" role="status">{msg}</div>}

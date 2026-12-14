@@ -59,3 +59,19 @@ export function str(x: Dec): string {
 
 /** Python's float(round(Decimal(x), dp)): the nearest double to the rounded value. */
 export const f = (x: Dec, dp: number): number => Number(str(round(x, dp)));
+
+/** Exact fractions (for weights = market value / AUM, whose denominators differ by fund). */
+export interface Frac { n: bigint; d: bigint }  // d > 0
+const gcd = (a: bigint, b: bigint): bigint => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a || 1n; };
+export function frac(n: bigint, d: bigint): Frac {
+  if (d < 0n) { n = -n; d = -d; }
+  const g = gcd(n, d);
+  return { n: n / g, d: d / g };
+}
+export const F0: Frac = { n: 0n, d: 1n };
+export const fadd = (x: Frac, y: Frac) => frac(x.n * y.d + y.n * x.d, x.d * y.d);
+export const fcmp = (x: Frac, y: Frac) => { const v = x.n * y.d - y.n * x.d; return v < 0n ? -1 : v > 0n ? 1 : 0; };
+export const fmin = (x: Frac, y: Frac) => (fcmp(x, y) <= 0 ? x : y);
+export const fsum = (xs: Frac[]) => xs.reduce(fadd, F0);
+/** float(round(Decimal(x), dp)) for a fraction. */
+export const ff = (x: Frac, dp: number) => Number(str({ n: roundHalfEven(x.n * P(dp), x.d), s: dp }));

@@ -3,7 +3,7 @@
  * (nps/api/exposure.py) and nps/compute/lookthrough.py, in exact decimals; scripts/check_site.py compares the two
  * on many portfolios. Its inputs are the API's own reference data, saved by `nps site build` (xray/*.json).
  */
-import { add, cmp, dec, type Dec, f, isZero, min, mul, parseDec, quot, sum, ZERO } from "./decimal.ts";
+import { add, cmp, dec, type Dec, f, isZero, min, mul, parseDec, quot, str, sum, ZERO } from "./decimal.ts";
 import { data } from "./files.ts";
 import { HttpError } from "./market.ts";
 
@@ -33,6 +33,13 @@ function normalise(items: unknown, registry: Map<string, AssetClass>) {
     if (cmp(amount, ZERO) <= 0 || cmp(amount, MAX_AMOUNT) > 0) throw new HttpError(400, "every amount must be a positive number");
     return { asset, key, amount };
   });
+}
+
+/** Items as the server saves them: {asset, key, amount} with the amount a plain decimal string ("100.5", "1000"). */
+export async function normaliseForSave(items: unknown) {
+  const assets = await data<AssetClass[]>("assets.json");
+  const plain = (d: Dec) => { const s = str(d); return s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s; };
+  return normalise(items, new Map(assets.map((a) => [a.key, a]))).map(({ asset, key, amount }) => ({ asset, key, amount: plain(amount) }));
 }
 
 export async function lookthrough(body: any) {
@@ -143,7 +150,7 @@ export async function lookthrough(body: any) {
   for (const h of holdings) {
     const cat = cashLike(h) ? "Cash & TREPS" : h.category === "Equity" ? caps.caps[h.isin!] ?? "Not in AMFI list" : h.category;
     mix.set(cat, add(mix.get(cat) ?? ZERO, pct4(h.pct)));
-    const g = h.category === "Equity" ? String(h.sector) : cashLike(h) ? "Cash & TREPS" : h.category;
+    const g = h.category === "Equity" ? String((h as any).sector) : cashLike(h) ? "Cash & TREPS" : h.category;
     sectorMix.set(g, add(sectorMix.get(g) ?? ZERO, pct4(h.pct)));
   }
   const sec = holdings.filter((h) => h.isin).map((h) => pct4(h.pct)).sort((a, b) => cmp(b, a));

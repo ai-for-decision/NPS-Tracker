@@ -5,14 +5,16 @@ import { ReactNode, createContext, useContext, useEffect, useState } from "react
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { NumMode } from "@/lib/money";
-import { atLeast, signInHref, signOut, type Me, type Role } from "@/lib/me";
+import { atLeast, signOut, type Me, type Role } from "@/lib/me";
+import { HOSTED } from "@/lib/base";
+import { SignInLink } from "@/components/SignIn";
 import { Menu } from "@/components/ui";
 
 interface AppState { mode: NumMode; setMode: (m: NumMode) => void; dark: boolean; dataAsOf: string | null; me: Me | null }
 const Ctx = createContext<AppState>({ mode: "in", setMode: () => {}, dark: false, dataAsOf: null, me: null });
 export const useApp = () => useContext(Ctx);
 
-const LINKS: { href: string; label: string; role?: Role }[] = [
+const LINKS: { href: string; label: string; role?: Role; macOnly?: boolean }[] = [
   { href: "/", label: "Screener" },
   { href: "/tracker", label: "Holdings tracker" },
   { href: "/moves", label: "Biggest moves" },
@@ -20,7 +22,7 @@ const LINKS: { href: string; label: string; role?: Role }[] = [
   { href: "/company", label: "Company holders" },
   { href: "/portfolio", label: "Portfolio X-ray" },
   { href: "/scorecard", label: "Fund scorecard" },
-  { href: "/content", label: "Content studio", role: "admin" },
+  { href: "/content", label: "Content studio", role: "admin", macOnly: true },
   { href: "/admin", label: "Admin", role: "editor" },
 ];
 
@@ -54,7 +56,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               NPS Tracker
             </Link>
             <nav className="flex items-center gap-1 overflow-x-auto" aria-label="Main">
-              {LINKS.filter((l) => !l.role || atLeast(me, l.role)).map((l) => {
+              {LINKS.filter((l) => (!l.role || atLeast(me, l.role)) && !(HOSTED && l.macOnly)).map((l) => {
                 const on = l.href === "/" ? path === "/" : path.startsWith(l.href);
                 return (
                   <Link key={l.href} href={l.href} aria-current={on ? "page" : undefined}
@@ -66,7 +68,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </nav>
             <div className="ml-auto flex items-center gap-3 text-[12px] text-muted shrink-0">
               {asOf && <span className="hidden md:inline">Data as of <b className="text-fg font-medium">{asOf}</b></span>}
-              {meta && meta.open_quarantine > 0 && atLeast(me, "editor") && <Link href="/admin?tab=files" className="text-neg">{meta.open_quarantine} held back</Link>}
+              {!HOSTED && meta && meta.open_quarantine > 0 && atLeast(me, "editor") && <Link href="/admin?tab=files" className="text-neg">{meta.open_quarantine} held back</Link>}
               <div role="group" aria-label="Number format" className="inline-flex h-7 rounded-md border border-line bg-panel p-0.5">
                 {(["in", "intl"] as const).map((m) => (
                   <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
@@ -88,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <button onClick={signOut} className="w-full text-left px-2 py-1.5 rounded hover:bg-panel text-fg text-[13px]">Sign out</button>
                 </Menu>
               ) : (
-                <a href={signInHref(path)} className="btn btn-primary h-7 text-[12px]" data-testid="sign-in">Sign in with Google</a>
+                <SignInLink next={path} className="btn btn-primary h-7 text-[12px]" data-testid="sign-in">Sign in with Google</SignInLink>
               ))}
             </div>
           </div>

@@ -7,11 +7,6 @@ import { BASE, HOSTED } from "../base.ts";
 import { httpLoader, NotFound, setLoader } from "./files.ts";
 import { HttpError, marketGet } from "./market.ts";
 
-type Handler = (path: string, q: URLSearchParams, init: RequestInit | undefined) => Promise<unknown>;
-let accountHandler: Handler | null = null;
-/** Sign-in and saved work (Firebase) plug in here once configured; see lib/hosted/account.ts. */
-export function setAccountHandler(h: Handler) { accountHandler = h; }
-
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -25,10 +20,9 @@ export async function answer(path: string, q: URLSearchParams, init?: RequestIni
     if (method === "GET" && !/^\/api\/(me|portfolios|screens|admin)(\/|$)/.test(path)) {
       try { return json(await marketGet(path, q)); } catch (e) { if (!(e instanceof NotFound)) throw e; }
     }
-    if (accountHandler) return json(await accountHandler(path, q, init));
-    if (path === "/api/me") return json({ mode: "google", signed_in: false, user: null });
-    if (method === "GET" && /^\/api\/(portfolios|screens)$/.test(path)) return json([]);
-    return json({ detail: "Sign-in isn't set up on this site yet." }, 401);
+    // sign-in and saved work: Firebase (loaded only when a page needs it)
+    const { handle } = await import("./account.ts");
+    return json(await handle(path, q, init));
   } catch (e) {
     if (e instanceof HttpError) return json({ detail: e.detail }, e.status);
     if (e instanceof NotFound) return json({ detail: e.detail }, 404);

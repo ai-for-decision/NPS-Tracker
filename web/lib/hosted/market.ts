@@ -199,6 +199,7 @@ export async function marketGet(path: string, q: Q): Promise<unknown> {
     case "/api/analytics": return analytics(q);
     case "/api/overlap/similar": return similar(q);
     case "/api/scores": return scores(q);
+    case "/api/overlap": return (await import("./overlap.ts")).overlapPair(q);
   }
   const m = path.match(/^\/api\/company\/(\d+)$/);
   if (m) return company(m[1], q);

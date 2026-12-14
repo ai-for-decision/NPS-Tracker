@@ -36,6 +36,7 @@ def is_security(h: Holding) -> bool:
 
 
 def overlap(a: list[Holding], b: list[Holding]) -> dict:
+    """Ties in the row lists are broken by instrument id, so the order never depends on set or row order."""
     wa = {h.instrument_id: h for h in a if is_security(h)}
     wb = {h.instrument_id: h for h in b if is_security(h)}
     common = wa.keys() & wb.keys()
@@ -48,11 +49,11 @@ def overlap(a: list[Holding], b: list[Holding]) -> dict:
         "only_b": len(wb.keys() - wa.keys()),
         "jaccard": Decimal(len(common)) / Decimal(union) if union else Decimal(0),
         "common_rows": sorted(({"instrument_id": i, "name": wa[i].name, "isin": wa[i].isin, "w_a": wa[i].w, "w_b": wb[i].w,
-                                "min_w": min(wa[i].w, wb[i].w)} for i in common), key=lambda r: -r["min_w"]),
+                                "min_w": min(wa[i].w, wb[i].w)} for i in common), key=lambda r: (-r["min_w"], r["instrument_id"])),
         "only_a_rows": sorted(({"instrument_id": i, "name": wa[i].name, "isin": wa[i].isin, "w": wa[i].w}
-                               for i in wa.keys() - wb.keys()), key=lambda r: -r["w"]),
+                               for i in wa.keys() - wb.keys()), key=lambda r: (-r["w"], r["instrument_id"])),
         "only_b_rows": sorted(({"instrument_id": i, "name": wb[i].name, "isin": wb[i].isin, "w": wb[i].w}
-                               for i in wb.keys() - wa.keys()), key=lambda r: -r["w"]),
+                               for i in wb.keys() - wa.keys()), key=lambda r: (-r["w"], r["instrument_id"])),
     }
 
 

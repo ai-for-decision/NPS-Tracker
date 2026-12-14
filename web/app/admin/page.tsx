@@ -4,7 +4,9 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/AppShell";
 import { Card, Empty, ErrorBox, PageHeader, Segmented } from "@/components/ui";
-import { atLeast, signInHref, type Role } from "@/lib/me";
+import { atLeast, type Role } from "@/lib/me";
+import { HOSTED } from "@/lib/base";
+import { SignInLink } from "@/components/SignIn";
 
 interface Run { id: number; job: string; status: string; started_at: string; finished_at: string | null; summary: Record<string, unknown> }
 interface Status { runs: Run[]; open_quarantine: number; people: number; sessions: number; data_version: string; mode: string;
@@ -30,17 +32,19 @@ function AdminInner() {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const tab = (params.get("tab") as Tab) || "status";
+  const tab = (params.get("tab") as Tab) || (HOSTED ? "people" : "status");
   const setTab = (t: Tab) => router.replace(`${pathname}?tab=${t}`);
   if (!me) return null;
   if (!atLeast(me, "editor")) {
-    return <div className="card p-6 max-w-lg">{me.signed_in ? "This page is for editors and admins." : <>Please <a className="text-accent underline" href={signInHref("/admin")}>sign in</a> first.</>}</div>;
+    return <div className="card p-6 max-w-lg">{me.signed_in ? "This page is for editors and admins." : <>Please <SignInLink next="/admin" className="text-accent underline">sign in</SignInLink> first.</>}</div>;
   }
   const isAdmin = atLeast(me, "admin");
+  // data runs, held-back files and uploads happen where the data is made (the Mac); online: people and history
   const tabs: { value: Tab; label: string }[] = [
-    { value: "status", label: "Status" }, { value: "files", label: "Held-back files" }, { value: "upload", label: "Upload files" },
+    ...(HOSTED ? [] : [{ value: "status" as Tab, label: "Status" }, { value: "files" as Tab, label: "Held-back files" }, { value: "upload" as Tab, label: "Upload files" }]),
     ...(isAdmin ? [{ value: "people" as Tab, label: "People" }, { value: "history" as Tab, label: "Change history" }] : []),
   ];
+  if (HOSTED && !isAdmin) return <div className="card p-6 max-w-lg">Held-back files and uploads are handled in the app on the Mac.</div>;
   return (
     <div>
       <PageHeader title="Admin" subtitle="Data runs, held-back files, uploads, people and every change, with undo">

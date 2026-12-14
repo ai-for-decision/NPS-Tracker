@@ -76,6 +76,14 @@ def cases(db: Path, n: int, seed: int) -> list[dict]:
             out.append({"url": f"/api/analytics?universe=all&schemes={basket}" + (f"&month={rnd.choice(months)}" if rnd.random() < .3 else "")})
     for k, m in rnd.sample(sm, min(n // 4, len(sm))):
         out.append({"url": f"/api/overlap/similar?scheme={quote(k)}" + (f"&month={m}" if rnd.random() < .5 else "")})
+    by_month: dict = {}
+    for k, m in sm:
+        by_month.setdefault(m, []).append(k)
+    for _ in range(n // 2):  # two funds side by side, same month
+        m = rnd.choice(months)
+        a_, b_ = rnd.sample(by_month[m], 2) if len(by_month[m]) > 1 else (by_month[m][0], by_month[m][0])
+        out.append({"url": f"/api/overlap?a={quote(a_)}&b={quote(b_)}&month={m}"})
+    out.append({"url": f"/api/overlap?a={quote(schemes[0])}&b=MFNOPE&month={months[-1]}"})
     stocks = [i for (i,) in c.execute("select instrument_id from instrument where asset_type='equity' and isin is not null")]
     for _ in range(n // 2):  # X-ray: random mixes, odd amounts, things that can't be looked through
         items = []
