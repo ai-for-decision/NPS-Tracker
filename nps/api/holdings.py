@@ -185,8 +185,10 @@ def router(db_dep) -> APIRouter:
                     "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "passive_w": _pct(x.passive_w_e6),
                     "active_dw": _pct(x.active_dw_e6), "months_held": x.months_held, "rank": x.rank_in_scheme,
                     "holders": x.holders, "holders_of": x.holders_of, "notes": x.notes}
+        # ties broken by instrument id: the order never depends on the database's row order, so a shorter
+        # window is an exact slice of a longer one (the hosted site relies on this, see nps/site.py)
         items = sorted(by_inst.values(), key=lambda i: (GROUP_ORDER.index(i["group"]) if i["group"] in GROUP_ORDER else 9,
-                                                        -abs((i["change"] or {}).get("flow") or 0)))
+                                                        -abs((i["change"] or {}).get("flow") or 0), i["instrument_id"]))
         def subtotals(key: str, order: list[str]) -> dict:
             out = {}
             for g in order:
@@ -241,50 +243,11 @@ def router(db_dep) -> APIRouter:
 
     @r.get("/popup")
     def popup(scheme: str, month: date, instrument: int, db: DB = Depends(db_dep)):
-        t = db.t
-        m = t.mart_holding_change
         with db.engine.connect() as c:
-            x = c.execute(sa.select(m).where(m.c.scheme_key == scheme, m.c.month == month,
-                                             m.c.instrument_id == instrument)).first()
-            if x is None:
-                raise HTTPException(404)
-            inst = c.execute(sa.select(t.instrument).where(t.instrument.c.instrument_id == instrument)).one()
-            disclosed = c.execute(sa.select(t.holding.c.pct_aum_e6).where(
-                t.holding.c.scheme_key == scheme, t.holding.c.month == month, t.holding.c.instrument_id == instrument)).scalar()
-            hist = c.execute(sa.select(m.c.month, m.c.q_e3, m.c.w_e6).where(
-                m.c.scheme_key == scheme, m.c.instrument_id == instrument, m.c.month <= month).order_by(m.c.month)).all()
-
-            def src(file_id, row):
-                if not file_id:
-                    return None
-                f = c.execute(sa.select(t.portfolio_file.c.sheet, t.portfolio_file.c.pf, t.portfolio_file.c.as_of,
-                                        t.raw_file.c.path, t.raw_file.c.first_url)
-                              .join(t.raw_file, t.raw_file.c.id == t.portfolio_file.c.raw_file_id)
-                              .where(t.portfolio_file.c.id == file_id)).one()
-                return {"pf": f.pf, "sheet": f.sheet, "row": row, "as_of": _d(f.as_of),
-                        "local_file": str(config.RAW_DIR / f.path), "url": f.first_url}
-
-            cur_src, prev_src = src(x.source_file_id, x.source_row), src(x.prev_source_file_id, x.prev_source_row)
-        return {
-            "instrument": {"id": inst.instrument_id, "name": inst.name, "isin": inst.isin, "asset_type": inst.asset_type,
-                           "industry": inst.industry},
-            "month": month, "prev_month": _d(x.prev_month), "status": x.status, "negligible_base": bool(x.negligible_base),
-            "estimated": bool(x.estimated), "notes": x.notes,
-            "price": None if x.price_e4 is None else x.price_e4 / 10_000,
-            "price_prev": None if x.price_prev_e4 is None else x.price_prev_e4 / 10_000, "price_source": x.price_source,
-            "q": None if x.q_e3 is None else x.q_e3 / 1000, "q_prev": None if x.q_prev_e3 is None else x.q_prev_e3 / 1000,
-            "dq": None if x.dq_e3 is None else x.dq_e3 / 1000, "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000,
-            "v": _rs(x.v_paise), "v_prev": _rs(x.v_prev_paise),
-            "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "passive_w": _pct(x.passive_w_e6),
-            "w_disclosed": _pct(disclosed),
-            "w_disclosed_differs": disclosed is not None and x.w_e6 is not None and abs(disclosed - x.w_e6) > 10_000,
-            "active_dw": _pct(x.active_dw_e6), "drift_dw": None if x.passive_w_e6 is None or x.w_prev_e6 is None else _pct(x.passive_w_e6 - x.w_prev_e6),
-            "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise),
-            "r_i": _pct(x.r_i_e6), "r_p": _pct(x.r_p_e6), "rank": x.rank_in_scheme, "holders": x.holders,
-            "holders_of": x.holders_of, "months_held": x.months_held,
-            "history": [{"month": _d(h.month), "q": None if h.q_e3 is None else h.q_e3 / 1000, "w": _pct(h.w_e6)} for h in hist][-12:],
-            "source": cur_src, "prev_source": prev_src,
-        }
+            out = popup_data(c, db.t, scheme, month, instrument)
+        if out is None:
+            raise HTTPException(404)
+        return out
 
     @r.get("/moves")
     def moves(month: date | None = None, limit: int = 200, universe: str = "nps", schemes: str = "",
@@ -294,57 +257,110 @@ def router(db_dep) -> APIRouter:
         schemes: comma-separated scheme keys (default: every scheme in the universe)
         direction: all | buys | sells;  statuses: comma-separated (NEW,ADD,...);  min_flow_cr: minimum |flow| in ₹ crore
         """
-        from nps.api.analytics import in_universe
-
-        t = db.t
-        m = t.mart_holding_change
         with db.engine.connect() as c:
-            sms = [x for x in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
-                   if in_universe(x.scheme_key, universe)]
-            names = {x.scheme_key: x for x in c.execute(
-                sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
-                .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
-            available = sorted({x.scheme_key for x in sms})
-            chosen = [k for k in schemes.split(",") if k in available] or available
-            by_month = defaultdict(set)
-            for x in sms:
-                by_month[_d(x.month)].add(x.scheme_key)
-            complete = sorted(mo for mo, ks in by_month.items() if set(chosen) <= ks)
-            months_any = sorted(mo for mo, ks in by_month.items() if set(chosen) & ks)
-            if month is None:
-                if complete:
-                    month = complete[-1]
-                elif months_any:  # no month has every chosen fund: the month that has the most, latest first;
-                    month = max(months_any, key=lambda mo: (len(set(chosen) & by_month[mo]), mo))  # the rest are named
-                else:
-                    return {"month": None, "complete_months": [], "months": [], "schemes": [], "rows": [],
-                            "note": "no month in which any chosen scheme is loaded"}
-            q = (sa.select(m, t.instrument.c.name, t.instrument.c.isin, t.instrument.c.industry)
-                 .join(t.instrument, t.instrument.c.instrument_id == m.c.instrument_id)
-                 .where(m.c.month == month, m.c.flow_paise.is_not(None), m.c.flow_paise != 0, m.c.scheme_key.in_(chosen)))
-            if direction == "buys":
-                q = q.where(m.c.flow_paise > 0)
-            elif direction == "sells":
-                q = q.where(m.c.flow_paise < 0)
-            st = [x for x in statuses.split(",") if x]
-            if st:
-                q = q.where(m.c.status.in_(st))
-            if min_flow_cr > 0:
-                q = q.where(sa.func.abs(m.c.flow_paise) >= int(min_flow_cr * 1e9))
-            rows = c.execute(q.order_by(sa.func.abs(m.c.flow_paise).desc()).limit(max(1, min(limit, 1000)))).all()
-        missing = sorted(set(chosen) - by_month.get(month, set()))
-        label = lambda k: {"scheme": k, "pf": (names[k].short_name or names[k].name) if k in names else k,
-                           "family": names[k].family if k in names else ""}
-        return {"month": month, "complete_months": complete, "months": months_any, "schemes": [label(k) for k in available],
-                "chosen": chosen, "missing_schemes": missing,
-                "note": None if not missing else f"{len(missing)} chosen scheme(s) not loaded for this month (left out, never mixed with another month)",
-                "rows": [{**label(x.scheme_key), "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin,
-                          "industry": x.industry, "status": x.status, "negligible_base": bool(x.negligible_base),
-                          "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise), "v": _rs(x.v_paise),
-                          "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "active_dw": _pct(x.active_dw_e6),
-                          "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000, "estimated": bool(x.estimated),
-                          "holders": x.holders, "holders_of": x.holders_of}
-                         for x in rows]}
+            return moves_data(c, db.t, month, max(1, min(limit, 1000)), universe, schemes, direction, statuses, min_flow_cr)
 
     return r
 
+
+
+def popup_data(c, t, scheme: str, month: date, instrument: int) -> dict | None:
+    """The hover popup for one holding (F4). One definition, used by /api/popup and by the hosted-site export."""
+    m = t.mart_holding_change
+    x = c.execute(sa.select(m).where(m.c.scheme_key == scheme, m.c.month == month,
+                                     m.c.instrument_id == instrument)).first()
+    if x is None:
+        return None
+    inst = c.execute(sa.select(t.instrument).where(t.instrument.c.instrument_id == instrument)).one()
+    disclosed = c.execute(sa.select(t.holding.c.pct_aum_e6).where(
+        t.holding.c.scheme_key == scheme, t.holding.c.month == month, t.holding.c.instrument_id == instrument)).scalar()
+    hist = c.execute(sa.select(m.c.month, m.c.q_e3, m.c.w_e6).where(
+        m.c.scheme_key == scheme, m.c.instrument_id == instrument, m.c.month <= month).order_by(m.c.month)).all()
+
+    def src(file_id, row):
+        if not file_id:
+            return None
+        f = c.execute(sa.select(t.portfolio_file.c.sheet, t.portfolio_file.c.pf, t.portfolio_file.c.as_of,
+                                t.raw_file.c.path, t.raw_file.c.first_url)
+                      .join(t.raw_file, t.raw_file.c.id == t.portfolio_file.c.raw_file_id)
+                      .where(t.portfolio_file.c.id == file_id)).one()
+        return {"pf": f.pf, "sheet": f.sheet, "row": row, "as_of": _d(f.as_of),
+                "local_file": str(config.RAW_DIR / f.path), "url": f.first_url}
+
+    return {
+        "instrument": {"id": inst.instrument_id, "name": inst.name, "isin": inst.isin, "asset_type": inst.asset_type,
+                       "industry": inst.industry},
+        "month": month, "prev_month": _d(x.prev_month), "status": x.status, "negligible_base": bool(x.negligible_base),
+        "estimated": bool(x.estimated), "notes": x.notes,
+        "price": None if x.price_e4 is None else x.price_e4 / 10_000,
+        "price_prev": None if x.price_prev_e4 is None else x.price_prev_e4 / 10_000, "price_source": x.price_source,
+        "q": None if x.q_e3 is None else x.q_e3 / 1000, "q_prev": None if x.q_prev_e3 is None else x.q_prev_e3 / 1000,
+        "dq": None if x.dq_e3 is None else x.dq_e3 / 1000, "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000,
+        "v": _rs(x.v_paise), "v_prev": _rs(x.v_prev_paise),
+        "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "passive_w": _pct(x.passive_w_e6),
+        "w_disclosed": _pct(disclosed),
+        "w_disclosed_differs": disclosed is not None and x.w_e6 is not None and abs(disclosed - x.w_e6) > 10_000,
+        "active_dw": _pct(x.active_dw_e6), "drift_dw": None if x.passive_w_e6 is None or x.w_prev_e6 is None else _pct(x.passive_w_e6 - x.w_prev_e6),
+        "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise),
+        "r_i": _pct(x.r_i_e6), "r_p": _pct(x.r_p_e6), "rank": x.rank_in_scheme, "holders": x.holders,
+        "holders_of": x.holders_of, "months_held": x.months_held,
+        "history": [{"month": _d(h.month), "q": None if h.q_e3 is None else h.q_e3 / 1000, "w": _pct(h.w_e6)} for h in hist][-12:],
+        "source": src(x.source_file_id, x.source_row), "prev_source": src(x.prev_source_file_id, x.prev_source_row),
+    }
+
+
+def moves_data(c, t, month: date | None, limit: int | None, universe: str, schemes: str, direction: str,
+               statuses: str, min_flow_cr: float) -> dict:
+    """Biggest |flow ₹| moves (F3/M4 view). One definition, used by /api/moves and the hosted-site export.
+    limit=None returns every row (the hosted site then applies the same filters in the browser)."""
+    from nps.api.analytics import in_universe
+
+    m = t.mart_holding_change
+    sms = [x for x in c.execute(sa.select(t.scheme_month.c.scheme_key, t.scheme_month.c.month)).all()
+           if in_universe(x.scheme_key, universe)]
+    names = {x.scheme_key: x for x in c.execute(
+        sa.select(t.scheme.c.scheme_key, t.scheme.c.family, t.pension_fund.c.short_name, t.pension_fund.c.name)
+        .join(t.pension_fund, t.pension_fund.c.pfm_id == t.scheme.c.pfm_id))}
+    available = sorted({x.scheme_key for x in sms})
+    chosen = [k for k in schemes.split(",") if k in available] or available
+    by_month = defaultdict(set)
+    for x in sms:
+        by_month[_d(x.month)].add(x.scheme_key)
+    complete = sorted(mo for mo, ks in by_month.items() if set(chosen) <= ks)
+    months_any = sorted(mo for mo, ks in by_month.items() if set(chosen) & ks)
+    if month is None:
+        if complete:
+            month = complete[-1]
+        elif months_any:  # no month has every chosen fund: the month that has the most, latest first;
+            month = max(months_any, key=lambda mo: (len(set(chosen) & by_month[mo]), mo))  # the rest are named
+        else:
+            return {"month": None, "complete_months": [], "months": [], "schemes": [], "rows": [],
+                    "note": "no month in which any chosen scheme is loaded"}
+    q = (sa.select(m, t.instrument.c.name, t.instrument.c.isin, t.instrument.c.industry)
+         .join(t.instrument, t.instrument.c.instrument_id == m.c.instrument_id)
+         .where(m.c.month == month, m.c.flow_paise.is_not(None), m.c.flow_paise != 0, m.c.scheme_key.in_(chosen)))
+    if direction == "buys":
+        q = q.where(m.c.flow_paise > 0)
+    elif direction == "sells":
+        q = q.where(m.c.flow_paise < 0)
+    st = [x for x in statuses.split(",") if x]
+    if st:
+        q = q.where(m.c.status.in_(st))
+    if min_flow_cr > 0:
+        q = q.where(sa.func.abs(m.c.flow_paise) >= int(min_flow_cr * 1e9))
+    # ties broken by scheme then instrument, so the order never depends on the database's row order
+    q = q.order_by(sa.func.abs(m.c.flow_paise).desc(), m.c.scheme_key, m.c.instrument_id)
+    rows = c.execute(q if limit is None else q.limit(limit)).all()
+    missing = sorted(set(chosen) - by_month.get(month, set()))
+    label = lambda k: {"scheme": k, "pf": (names[k].short_name or names[k].name) if k in names else k,
+                       "family": names[k].family if k in names else ""}
+    return {"month": month, "complete_months": complete, "months": months_any, "schemes": [label(k) for k in available],
+            "chosen": chosen, "missing_schemes": missing,
+            "note": None if not missing else f"{len(missing)} chosen scheme(s) not loaded for this month (left out, never mixed with another month)",
+            "rows": [{**label(x.scheme_key), "instrument_id": x.instrument_id, "name": x.name, "isin": x.isin,
+                      "industry": x.industry, "status": x.status, "negligible_base": bool(x.negligible_base),
+                      "flow": _rs(x.flow_paise), "price_effect": _rs(x.price_effect_paise), "v": _rs(x.v_paise),
+                      "w": _pct(x.w_e6), "w_prev": _pct(x.w_prev_e6), "active_dw": _pct(x.active_dw_e6),
+                      "dq_pct": None if x.dq_pct_e4 is None else x.dq_pct_e4 / 10_000, "estimated": bool(x.estimated),
+                      "holders": x.holders, "holders_of": x.holders_of}
+                     for x in rows]}

@@ -258,22 +258,17 @@ def router(db_dep) -> APIRouter:
         latest = common[-1]
         ex = by_month[latest]
 
-        def label(i):
-            inst = insts.get(i)
-            cat = category(inst.asset_type, inst.name) if inst else "Unclassified"
-            sec = book.of(inst.isin).as_dict() if cat == "Equity" else {"sector": cat, "sector_basis": None}
-            return {"instrument_id": i, "name": inst.name if inst else str(i), "isin": inst.isin if inst else None,
-                    "industry": inst.industry if inst else None, "category": cat, **sec}
-
         holdings = []
-        for i, e in sorted(ex.items(), key=lambda kv: -kv[1]["rupees"]):
+        # ties broken by id/key throughout, so the order never depends on row order (the hosted site's browser copy
+        # of this function, web/lib/hosted/xray.ts, must give the identical answer)
+        for i, e in sorted(ex.items(), key=lambda kv: (-kv[1]["rupees"], kv[0])):
             hist = []
             for mo in common:
                 r_ = by_month[mo].get(i, {}).get("rupees", Decimal(0))
                 hist.append({"month": mo.isoformat(), "rupees": _f(r_, 2), "pct": _f(r_ / total * 100, 4)})
-            holdings.append({**label(i), "rupees": _f(e["rupees"], 2), "pct": _f(e["rupees"] / total * 100, 4),
+            holdings.append({**xray_label(insts.get(i), i, book), "rupees": _f(e["rupees"], 2), "pct": _f(e["rupees"] / total * 100, 4),
                              "by_scheme": [{"scheme": s, "pf": _pf(meta, insts, s), "rupees": _f(v, 2)}
-                                           for s, v in sorted(e["by_scheme"].items(), key=lambda kv: -kv[1])],
+                                           for s, v in sorted(e["by_scheme"].items(), key=lambda kv: (-kv[1], kv[0]))],
                              "history": hist})
         mix = defaultdict(Decimal)
         for h in holdings:
@@ -307,12 +302,20 @@ def router(db_dep) -> APIRouter:
                          "amount": _f(a, 2), "share": _f(a / total * 100, 2),
                          "latest_loaded": None if s.startswith("stock:") else latest_of[s].isoformat()} for s, a in amounts.items()],
             "holdings": holdings, "mix": {k: _f(v, 4) for k, v in mix.items()},
-            "sector_mix": {k: _f(v, 4) for k, v in sorted(sector_mix.items(), key=lambda kv: -kv[1])}, "cap_list_period": cap_period,
+            "sector_mix": {k: _f(v, 4) for k, v in sorted(sector_mix.items(), key=lambda kv: (-kv[1], kv[0]))}, "cap_list_period": cap_period,
             "concentration": {"top10": _f(conc["top10"], 2), "hhi": _f(conc["hhi"], 1), "companies": conc["count"]},
-            "overlaps": sorted(pairs, key=lambda p: -p["overlap_w"]),
+            "overlaps": sorted(pairs, key=lambda p: (-p["overlap_w"], p["a"], p["b"])),
         }
 
     return r
+
+
+def xray_label(inst, i: int, book) -> dict:
+    """How the X-ray names and groups one line (instrument). Shared with the hosted-site export."""
+    cat = category(inst.asset_type, inst.name) if inst else "Unclassified"
+    sec = book.of(inst.isin).as_dict() if cat == "Equity" else {"sector": cat, "sector_basis": None}
+    return {"instrument_id": i, "name": inst.name if inst else str(i), "isin": inst.isin if inst else None,
+            "industry": inst.industry if inst else None, "category": cat, **sec}
 
 
 def _label(meta, key: str) -> str:

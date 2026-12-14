@@ -17,6 +17,8 @@ app.add_typer(schedule_app, name="schedule")
 app.add_typer(inbox_app, name="inbox")
 app.add_typer(content_app, name="content")
 app.add_typer(data_app, name="data")
+site_app = typer.Typer(no_args_is_help=True, help="The hosted website (GitHub Pages + Firebase): its data files.")
+app.add_typer(site_app, name="site")
 annotate_app = typer.Typer(no_args_is_help=True, help="Live annotator sessions -> branded post cards and post drafts.")
 app.add_typer(annotate_app, name="annotate")
 console = Console()
@@ -570,6 +572,20 @@ def content_render(folder: str = typer.Argument(..., help="Output folder from `n
     for n in pipeline.render(Path(folder)):
         console.print(f"- {n}")
     console.print(f"Open {Path(folder) / 'START_HERE.md'}")
+
+
+@site_app.command("build")
+def site_build(
+    to: str = typer.Option("site-data", "--to", help="Folder to write (replaced)."),
+    only: str = typer.Option("", help="Comma-separated parts for a quick partial build, e.g. basic,tracker,xray."),
+) -> None:
+    """Write every answer the hosted website needs as files (same numbers as `nps serve`)."""
+    from pathlib import Path
+
+    from nps import site
+
+    m = site.build(Path(to), only=set(only.split(",")) if only else None, log=lambda s: console.print(s))
+    console.print(f"Data as of {m['data_as_of']}: {m['files']} files, {m['bytes'] / 1e6:.1f} MB, {m['seconds']} s")
 
 
 @data_app.command("export")

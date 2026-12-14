@@ -12,3 +12,5 @@ web/out/
 web/next-env.d.ts
 deploy/.env
 backups/
+site-data/
+site-data.building/

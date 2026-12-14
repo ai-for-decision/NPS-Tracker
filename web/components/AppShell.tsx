@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/hosted/install";
 import { ReactNode, createContext, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
