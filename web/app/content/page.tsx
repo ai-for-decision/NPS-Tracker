@@ -1,4 +1,5 @@
 "use client";
+import { HOSTED } from "@/lib/base";
 
 import { ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -540,5 +541,6 @@ function WordList() {
 }
 
 export default function ContentPage() {
+  if (HOSTED) return <div className="card p-6 max-w-lg">The Content studio works in the NPS Tracker app on the Mac, where the video tools are.</div>;
   return <Suspense fallback={<div className="text-muted">Loading…</div>}><StudioInner /></Suspense>;
 }

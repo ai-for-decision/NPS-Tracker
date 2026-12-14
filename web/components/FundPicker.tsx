@@ -1,4 +1,5 @@
 "use client";
+import { HOSTED } from "@/lib/base";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -219,7 +220,9 @@ export function FundPicker(props: Props) {
                         <a href={h.page} target="_blank" rel="noreferrer" className="ml-auto text-accent whitespace-nowrap">Download page ↗</a>
                       </div>
                       <div className="text-muted">{h.funds.map((f) => f.name).join(" · ")}</div>
-                      <div className="text-subtle">Not fetched automatically: {h.why}. Save the monthly portfolio file into “{pending?.inbox.split("/").pop()}” and it loads on its own.</div>
+                      <div className="text-subtle">Not fetched automatically: {h.why}. {HOSTED || !pending?.inbox
+                        ? "An admin uploads its monthly file (Admin → Data updates) and the next update loads it."
+                        : <>Save the monthly portfolio file into “{pending.inbox.split("/").pop()}” and it loads on its own.</>}</div>
                     </div>
                   ))}
                 </div>

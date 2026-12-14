@@ -1,4 +1,5 @@
 "use client";
+import { HOSTED } from "@/lib/base";
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -327,5 +328,6 @@ function Viewer({ styles, styleId, slides, ctx, page, fmt, isDefault, zipBusy, o
 }
 
 export default function StylesPage() {
+  if (HOSTED) return <div className="card p-6 max-w-lg">The Content studio works in the NPS Tracker app on the Mac, where the video tools are.</div>;
   return <Suspense fallback={<div className="text-muted">Loading…</div>}><StylesInner /></Suspense>;
 }

@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Card, HowTo, PageHeader, Segmented } from "@/components/ui";
+import { HOSTED } from "@/lib/base";
 
 interface Pillar { score: number | null; text: string | null; why: string | null }
 interface Call {
@@ -61,12 +62,14 @@ function Inner() {
     fetch(`/api/scores?category=${cat}&month=${month}`).then(async (r) => { const j = await r.json(); if (!live) return; if (r.ok) { setRep(j); setErr(null); } else setErr(j.detail); }).catch((e) => setErr(String(e)));
     return () => { live = false; };
   }, [cat, month]);
-  useEffect(() => { // follow the hotkeys pressed on RupeeVest too
-    const t = setInterval(() => fetch("/api/overlay").then((r) => r.json()).then(setScreen).catch(() => {}), 1000);
+  useEffect(() => { // follow the hotkeys pressed on RupeeVest too (the OBS overlay lives in the Mac app only)
+    if (HOSTED) return;
+    const t = setInterval(() => fetch("/api/overlay").then((r) => (r.ok ? r.json() : null)).then((j) => { if (j?.scene) setScreen(j); }).catch(() => {}), 1000);
     return () => clearInterval(t);
   }, []);
 
   const show = useCallback(async (scene: string, extra: Record<string, unknown> = {}) => {
+    if (HOSTED) return;  // online, picking a score only opens that fund's details
     const r = await fetch("/api/overlay", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scene, category: cat, month, ...extra }) });
     const j = await r.json();
     if (r.ok) { setScreen(j); setErr(null); } else setErr(j.detail);
@@ -75,7 +78,7 @@ function Inner() {
   const funds = useMemo(() => (rep?.funds ?? []).filter((f) => !mineOnly || f.mine), [rep, mineOnly]);
   const fund = rep?.funds.find((f) => f.key === fundKey) ?? funds[0];
   const calls = (fund?.calls ?? []).filter((c) => c.verdict !== "close").slice(0, 8);
-  const on = (scene: string, o: { fund?: string; pillar?: string; index?: number } = {}) => screen?.scene.kind === scene && screen.request.scene === scene
+  const on = (scene: string, o: { fund?: string; pillar?: string; index?: number } = {}) => screen?.scene?.kind === scene && screen.request?.scene === scene
     && (o.fund === undefined || screen.request.fund === o.fund) && (o.pillar === undefined || screen.request.pillar === o.pillar) && (o.index === undefined || screen.request.index === o.index);
   const btn = (active: boolean) => `px-3 h-8 rounded-md text-[13px] border ${active ? "bg-accent text-accent-fg border-accent" : "border-line bg-surface hover:bg-panel"}`;
 
@@ -106,7 +109,7 @@ function Inner() {
               <tr key={f.key} className={`border-b border-line last:border-0 ${f.key === fund?.key ? "bg-row-active" : ""}`} style={f.key === fund?.key ? { background: "var(--row-active)" } : undefined}>
                 <td className="px-3 py-1.5 num text-muted">{f.rank ?? "–"}</td>
                 <td className="px-2 py-1.5"><button className="text-left hover:underline" onClick={() => setParam({ f: f.key })}>{f.name}</button>{f.mine && <span className="ml-2 text-[11px] text-accent">review list</span>}{!f.holdings_loaded && <div className="text-[11px] text-subtle">no portfolio for this month</div>}</td>
-                <td className="px-2 py-1.5 text-center"><button title="Show the score card on screen" onClick={() => { setParam({ f: f.key }); show("card", { fund: f.key }); }} className={`num font-semibold w-11 h-7 rounded ${tone(f.overall)} ${on("card", { fund: f.key }) ? "ring-2 ring-accent" : ""}`}>{f.overall === null ? "–" : Math.round(f.overall)}</button></td>
+                <td className="px-2 py-1.5 text-center"><button title={HOSTED ? "This fund's details" : "Show the score card on screen"} onClick={() => { setParam({ f: f.key }); show("card", { fund: f.key }); }} className={`num font-semibold w-11 h-7 rounded ${tone(f.overall)} ${on("card", { fund: f.key }) ? "ring-2 ring-accent" : ""}`}>{f.overall === null ? "–" : Math.round(f.overall)}</button></td>
                 {ORDER.map((p) => { const x = f.pillars[p]; return (
                   <td key={p} className="px-1 py-1.5 text-center"><button title={x.text ?? `Not scored: ${x.why}`} onClick={() => { setParam({ f: f.key }); show("pillar", { fund: f.key, pillar: p }); }}
                     className={`num w-10 h-7 rounded ${tone(x.score)} ${on("pillar", { fund: f.key, pillar: p }) ? "ring-2 ring-accent" : ""}`}>{x.score === null ? "–" : Math.round(x.score)}</button></td>); })}
@@ -115,7 +118,7 @@ function Inner() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <Card title="On screen">
+          {!HOSTED && <Card title="On screen">
             <div className="relative w-full rounded-md overflow-hidden border border-line" style={{ aspectRatio: "16/9" }}><iframe title="What OBS shows" src="/overlay?preview=1" className="absolute inset-0 w-full h-full" /></div>
             <div className="flex flex-wrap gap-2 mt-3">
               {fund && <button className={btn(on("card", { fund: fund.key }))} onClick={() => show("card", { fund: fund.key })}>Score card</button>}
@@ -127,9 +130,9 @@ function Inner() {
               <Segmented label="Side of the screen" value={screen?.side ?? "right"} onChange={(v) => show(screen?.request.scene ?? "hide", { ...screen?.request, side: v })} options={[{ value: "left", label: "Left" }, { value: "right", label: "Right" }]} />
             </div>
             <p className="text-[12px] text-muted mt-3">OBS: add a Browser source with the address <code>http://127.0.0.1:8000/overlay</code>. Any score in the table is a button too.</p>
-          </Card>
+          </Card>}
           {fund && <Card title={fund.name}>
-            <div className="text-[13px] text-muted mb-2">{monthText(rep.calls_month)} calls, biggest effect first. Click one to put it on screen.</div>
+            <div className="text-[13px] text-muted mb-2">{monthText(rep.calls_month)} calls, biggest effect first.{HOSTED ? "" : " Click one to put it on screen."}</div>
             {calls.length === 0 && <div className="text-[13px] text-subtle">{fund.pillars.stock_calls.why ?? "No clear calls."}</div>}
             <div className="flex flex-col gap-1">{calls.map((c, i) => (
               <button key={i} onClick={() => show("call", { fund: fund.key, index: i })} className={`text-left rounded-md border px-2.5 py-1.5 hover:bg-panel ${on("call", { fund: fund.key, index: i }) ? "border-accent" : "border-line"}`}>
