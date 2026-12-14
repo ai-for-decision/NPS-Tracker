@@ -19,7 +19,11 @@ You create the three accounts yourself: they're yours, and only you should hold 
 1. Sign up at oracle.com/cloud/free.
 2. **Home region: India West (Mumbai) or India South (Hyderabad).** This can't be changed later, and free servers only run in the home region.
 3. Oracle asks for a card to confirm who you are. Nothing is charged within the free limits; you may see a small temporary hold that's released.
-4. Stop there. I'll tell you which buttons to press to create the server (Ubuntu 24.04, Arm "A1.Flex", 1–2 cores, 6–12 GB memory, 50 GB disk) and which ports to open (80 and 443).
+4. Customer type **Individual** (same free allowance; Company only adds paperwork).
+5. The server (Ubuntu 24.04, Arm "A1.Flex", 2 cores / 12 GB, or 1 core / 6 GB) is made by `deploy/oracle-free-server.sh`, because Oracle's free Arm servers in India are often **"Out of capacity"** and pressing Create by hand rarely works:
+   - `uv tool install oci-cli`, an API key in `~/.oci/` (its public half added under Oracle → My profile → Tokens and keys → API keys).
+   - `deploy/oracle-free-server.sh network` once: network with only ports 22 (key login), 80, 443 open.
+   - `caffeinate -i deploy/oracle-free-server.sh launch`: asks once every 90 s (Oracle answers "slow down" to more), alternating 2 cores/12 GB and 1 core/6 GB, until a server is made; then a Mac notification. Log: `reports/oracle_retry.log`. Oracle IDs are kept in `~/.oci/nps-server.env`, not in the repository.
 
 ### 2. DuckDNS (the web address)
 1. Go to duckdns.org and sign in (with Google or GitHub).
@@ -35,16 +39,16 @@ You create the three accounts yourself: they're yours, and only you should hold 
 4. Google shows a **Client ID** and **Client secret**. The secret is a password too.
 
 ### 4. What goes on the server
-Copy `deploy/env.example` to `deploy/.env` on the server and fill it in:
+From the Mac: `deploy/push-to-server.sh --data` (committed code plus, the first time, a consistent copy of the market data). On the server: `bash ~/NPS-Tracker/deploy/server-setup.sh` (time zone, swap, Docker, and opens ports 80/443 in the server's own firewall, which Oracle's Ubuntu images close), then `bash ~/NPS-Tracker/deploy/set-secrets.sh`, which writes `deploy/.env`:
 
 | Setting | Where it comes from |
 |---|---|
 | `NPS_DOMAIN`, `NPS_PUBLIC_URL` | your DuckDNS name |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | step 3 |
-| `NPS_SECRET_KEY` | run `openssl rand -hex 32` on the server |
+| `NPS_SECRET_KEY` | made for you by `set-secrets.sh` |
 | `NPS_ADMIN_EMAILS` | your Google email (always admin) |
 
-You paste the secrets into that file on the server yourself; they never go into the repository (`deploy/.env` is git-ignored) or into a chat.
+`set-secrets.sh` asks for the Google client secret without showing it; secrets never go into the repository (`deploy/.env` is git-ignored) or into a chat.
 
 ### 5. Start it
 ```
