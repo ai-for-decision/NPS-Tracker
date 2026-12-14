@@ -22,7 +22,7 @@
         "--web",
         "web/out",
         "--data",
-        "/private/tmp/claude-501/s/770632325775/scratchpad/site-data",
+        "site-data",
         "--port",
         "8130"
       ],

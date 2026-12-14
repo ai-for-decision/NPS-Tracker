@@ -136,7 +136,9 @@ def _poll_portfolios_today(db) -> bool:
 
 
 @run_app.command("daily")
-def run_daily() -> None:
+def run_daily(
+    publish: bool = typer.Option(False, "--publish", help="Afterwards, publish the database for the website (the `data` branch)."),
+) -> None:
     """NAV (+ later: prices, portfolio polling) and recompute. Safe to run repeatedly."""
     from nps.http import PoliteClient
     from nps.jobs import nav
@@ -176,6 +178,11 @@ def run_daily() -> None:
         return d
 
     _run_job("daily", job)
+    if publish:  # the website rebuilds from the `data` branch every night at 23:30 (.github/workflows/site.yml)
+        from nps import datashare
+
+        r = datashare.publish("origin", True)
+        console.print(f"Published for the website: data as of {r['data_as_of']}" if r["pushed"] else "Not published (push failed).")
 
 
 @run_app.command("backfill")

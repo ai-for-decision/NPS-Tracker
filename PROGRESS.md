@@ -237,3 +237,13 @@ Latest E Tier I files fetched and saved for LIC, Aditya Birla, ICICI, DSP, Axis.
 - **Deploy kit:** `deploy/` (Compose with Caddy, env template, cron), `nps backup --to`, `docs/hosting.md` (exact checklist).
 - **Tests:** pytest 463 passed (35 new: sign-in flow incl. bad answers, sessions, roles, cross-site refusal, operator tools hidden, delete/export, audit + undo, cache HIT/304/gzip/invalidation, never caching personal answers, legacy move, X-ray month choice, shares held directly, crypto left out). Browser: local and hosted (simulated Google answer / admin session) checked by hand.
 - **Not tested:** real Google, Oracle, DuckDNS, Caddy; the image on Arm.
+
+## 2026-12-14 (evening) — Hosted site: GitHub Pages + Firebase, no server
+- Oracle: account, API key and network made; the free Arm server was out of capacity in Hyderabad for 11 tries (1 and 2 cores). Retry stopped. Operator chose a no-server setup instead.
+- `nps site build`: ~10,400 files, ~210 MB, ~7 min (company pages are the slow part). `scripts/check_site.py`: **2,081 requests, 0 differences** from the API (tracker 979, popups 300, X-ray 152, two-fund comparison 151, company 150, moves 123, analytics 96, similar 75, search 48, others).
+- Browser preview of the GitHub Pages build (`scripts/serve_site.py`, launch config "site"): screener, tracker, moves, company, analytics and X-ray all load from files with no server.
+- Firebase layer written (sign-in, saved portfolios/screens, admin people/roles/history/undo, account download/delete) with Firestore rules; **not tested yet** (needs the operator's Firebase project).
+- `.github/workflows/site.yml`: nightly 23:30 IST + on main + by hand; size check; check_site gate; deploy to Pages. **Not run yet.**
+- `nps run daily --publish` publishes the database for the website after the update.
+- pytest 463 passed; web type-check clean.
+- Next: operator creates the Firebase project (docs/hosting.md step 1) and turns on Pages; then merge to main, publish data, first deploy, test sign-in for real.
