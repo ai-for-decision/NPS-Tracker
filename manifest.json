@@ -1,0 +1,27 @@
+{
+ "file": "nps.db.gz",
+ "sha256": "3e2854d4ccb7221bd2122379b8105e912645145869b370149e634412e0ed80c3",
+ "bytes": 13585150,
+ "exported_at": "2027-01-02T21:21:40+00:00",
+ "emptied_tables": [
+  "saved_screen",
+  "watchlist_item",
+  "watchlist",
+  "portfolio",
+  "alert_subscription"
+ ],
+ "data_as_of": "2027-01-01",
+ "months": [
+  "2026-02-01",
+  "2026-03-01",
+  "2026-04-01",
+  "2026-05-01",
+  "2026-06-01",
+  "2026-07-01",
+  "2026-08-01",
+  "2026-09-01",
+  "2026-10-01",
+  "2026-11-01"
+ ],
+ "schemes_with_holdings": 97
+}
